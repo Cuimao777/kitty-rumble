@@ -1,0 +1,43 @@
+{
+  "title": "猫咪大作战",
+  "desc": "捏只猫登上天台，扑倒对手，连蹬抢鱼！扔毛线弹、开纸箱盾，还能慢看扭打。",
+  "howto": [
+    "点猫飞扑，贴身扭打时连续出爪反压",
+    "左侧拖动移动，右侧拖动转镜头",
+    "点道具图标使用，跳起后出爪下扑",
+    "收集或抢夺鱼干，结束时最多的猫获胜"
+  ],
+  "hint": "点猫飞扑，连点爪印反压",
+  "tags": [
+    "猫咪",
+    "道具战",
+    "大乱斗"
+  ],
+  "category": "fighting",
+  "inputs": [
+    "tap",
+    "drag",
+    "keyboard",
+    "mouse"
+  ],
+  "platforms": [
+    "mobile",
+    "desktop"
+  ],
+  "orientation": "any",
+  "cover": "cover.webp",
+  "poster": "#c3825c",
+  "mark": "🐾",
+  "ai": true,
+  "takeover": "continue",
+  "demo": {
+    "maxMs": 16500,
+    "maxLevel": 1,
+    "end": "restart"
+  },
+  "multiplayer": {
+    "maxPlayers": 2,
+    "tickRate": 20,
+    "matchmaking": false
+  }
+}

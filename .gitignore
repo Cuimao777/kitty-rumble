@@ -1,0 +1,32 @@
+# Temporary toolchains, study mirrors, benchmark frames and Unity cache
+.taptap-dev/
+**/.xd-quality/
+**/.taptap-play.json
+**/node_modules/
+**/__pycache__/
+*.blend[0-9]*
+Thumbs.db
+.DS_Store
+
+# Standalone builds, previous prototypes and private production material
+/*.html
+/*.zip
+/dist/
+/artwork/
+/motion-study/
+/rooftop-rumble/
+/本机制作资料.md
+/catcity-3d/DESIGN.md
+/catcity-3d/AGENTS.md
+/catcity-3d/CLAUDE.md
+/catcity-3d/GEMINI.md
+/tools/make-sound.py
+/tools/mix-reel.cjs
+/tools/motion-*
+/tools/study-timing.py
+/tools/sound-pack.py
+/tools/UnityImportCheck.cs
+.env
+.env.*
+*.pem
+*.key

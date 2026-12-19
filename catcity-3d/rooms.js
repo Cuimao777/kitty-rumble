@@ -1,0 +1,160 @@
+/* TapTap Play lives in the host. The official local preview forwards frames
+   between windows, so the creator runs the same bundled referee in that case.
+   Live rooms use only the server's authoritative views and seat assignments. */
+(function(){
+'use strict';
+const {roomRef:ref,duel,rowToCat,roomFieldCount,clamp,turn,mix,map,items,wrestlePose}=Paw;
+const isSeat=i=>i===0||i===1;
+const statuses=new Set(['closed','error','unavailable']);
+const button={attack:1,jump:2,item:4};
+const isView=v=>v&&v.room===1&&Number.isFinite(v.left)&&v.left>=0&&v.left<=60.05&&Number.isSafeInteger(v.tick)&&
+ Array.isArray(v.c)&&v.c.length===2&&v.c.every(a=>Array.isArray(a)&&a.length===roomFieldCount&&a.slice(0,6).every(Number.isFinite))&&
+ Array.isArray(v.p)&&Array.isArray(v.h)&&Array.isArray(v.b)&&Array.isArray(v.events);
+class FriendRoom{
+ constructor(platform,coat,hooks,traits=0){
+  this.traits=traits;
+  this.platform=platform;this.coat=coat;this.hooks=hooks;
+  this.seq=0;this.eventId=0;this.mask=0;this.clock=null;this.channel=null;
+  this.view=null;this.game=null;this.code='';this.local=false;this.seat=null;this.targets=null;this.at=0;
+  this.paired=false;this.closed=false;this.done=false;this.startsIn=null;this.status='connecting'
+ }
+ open(action,code){
+  this.host=action==='create';this.at=performance.now();
+  this.channel=this.platform.shell.realtime.open({
+   action,...(code?{code}:{}),
+   onStatus:s=>this.onStatus(s),onFrame:(f,m)=>this.onFrame(f,m)
+  });
+  this.timer=setInterval(()=>this.tick(),53)
+ }
+ close(){
+  this.closed=true;clearInterval(this.timer);this.timer=0;
+  const ch=this.channel;this.channel=null;if(ch)ch.close()
+ }
+ stop(reason='closed'){
+  if(this.closed||this.done)return;
+  this.close();this.hooks.exit(reason)
+ }
+ onStatus(s){
+  if(this.closed||this.done)return;
+  if(statuses.has(s.state)){this.stop(s.state);return}
+  this.status=s.state;
+  if(s.code&&typeof s.code==='string')this.code=s.code;
+  if(s.local){
+   this.local=true;
+   if(s.players>2){this.stop('fullroom');return}
+   if(s.state==='waiting'&&this.paired){this.stop('closed');return}
+   if(s.state==='open'&&!this.paired){
+    this.paired=true;this.at=performance.now();
+    if(this.host){this.clock=ref.create({},this.at);ref.join(this.clock,[]);ref.join(this.clock,[0])}
+   }
+  }
+  this.hooks.status(s.state)
+ }
+ onFrame(frame,meta){
+  if(this.closed||this.done||!frame)return;
+  if(meta?.local){
+   if(!this.local||!this.paired)return;
+   if(this.host){
+    const valid=ref.validate(frame);
+    if(valid&&this.clock){this.at=performance.now();ref.apply(this.clock,1,valid)}
+   }else if(isView(frame)&&frame.you===1){
+    this.at=performance.now();this.accept(frame,1)
+   }
+  }else{
+   const id=meta?.seat??frame.you;
+   if(isSeat(id)&&isView(frame)&&frame.you===id){
+    this.paired=true;this.at=performance.now();this.accept(frame,id)
+   }
+  }
+ }
+ push(k){
+  if(this.done||!this.game||this.startsIn!==0||this.status==='reconnecting')return;
+  this.mask|=button[k]||0
+ }
+ command(){
+  const m=this.game?.input||{x:0,z:0,yaw:0},a=Math.atan2(Math.sin(m.yaw),Math.cos(m.yaw));
+  const v=[++this.seq,Math.round(m.x*100),Math.round(m.z*100),Math.round(a*1000),+!!m.boost,this.mask,this.coat,this.traits];
+  this.mask=0;return {v}
+ }
+ tick(){
+  if(!this.channel||this.closed||this.done)return;
+  const now=performance.now();
+  if(this.local&&this.paired&&now-this.at>7200){this.stop('lost');return}
+  if(this.local){
+   if(!this.paired)return;
+   if(this.host){
+    const w=this.clock;ref.apply(w,0,this.command());ref.advance(w,now);
+    const peer=ref.view(w,1);
+    this.channel.send(peer);
+    this.accept(ref.view(w,0),0)
+   }else this.channel.send(this.command())
+  }else if(this.status==='ready'||this.paired)this.channel.send(this.command())
+ }
+ accept(v,id){
+  if(this.view&&this.view.tick>v.tick||!v.connected&&!this.game)return;
+  if(this.seat!==null&&this.seat!==id)return;
+  this.seat=id;
+  if(!this.game){
+   this.game=duel(this.hooks.emit,id);this.hooks.enter(this.game)
+  }
+  const g=this.game;
+  this.startsIn=v.startsIn;this.status=v.connected?'open':'reconnecting';
+  const first=!this.view||v.tick<=1;
+  this.view=v;
+  this.targets=v.c.map((row,i)=>{
+   const c=g.cats[i],x=c.x,y=c.y,z=c.z,head=c.heading,walk=c.walk;
+   rowToCat(row,c);
+   const dst={x:c.x,y:c.y,z:c.z,head:c.heading,walk:c.walk};
+   if(!first&&!c.grip&&Math.hypot(x-c.x,z-c.z)<1.3){
+    Object.assign(c,{x,y,z,heading:head,walk})
+   }
+   c.pose=null;return dst
+  });
+  g.time=v.left;g.elapsed=g.duration-v.left;g.tick=v.tick;g.personal=g.player.score;
+  for(let i=0;i<g.pickups.length;i++){
+   const p=g.pickups[i];p.cd=0;p.type=map.pickups[i].type
+  }
+  for(const [i,j,cd] of v.p){
+   const p=g.pickups[i];if(!p)continue;
+   p.cd=cd;if(items[j])p.type=items[j]
+  }
+  g.pairs=[];
+  if(v.h[0]&&isSeat(v.h[0].a)&&isSeat(v.h[0].b)&&[0,1,2].includes(v.h[0].style)){
+   const q={...v.h[0],local:true};
+   q.taps=q.pressure?.[id]||0;q.need=(q.pressure?.[1-id]||0)+(id===q.a?0:1);
+   g.pairs=[q];wrestlePose(g,q)
+  }
+  g.balls=v.b.map(([bid,owner,x,y,z,vx,vz])=>{
+   const old=g.balls.find(b=>b.id===bid);
+   return {id:bid,owner,x,y,z,vx,vz,trail:old?[[old.x,old.y,old.z],...old.trail.slice(0,6)]:[]}
+  });
+  for(const [serial,kind,from,to,k,heavy,n,stolen,dx,dz,pi,thump,beat,air,x,y,z] of v.events){
+   if(serial<=this.eventId)continue;
+   this.eventId=serial;
+   const c=g.cats[from],o=g.cats[to],p=g.pickups[pi],h=g.pair;
+   if(!c||kind==='scrap'&&!h||kind==='gain'&&!p)continue;
+   if(kind==='bounce'&&![x,y,z].every(Number.isFinite))continue;
+   const b=kind==='bounce'?{x,y,z}:undefined;
+   this.hooks.emit(kind,{c,o,kind:k,heavy:!!heavy,n,stolen,dx,dz,p,b,h,thump:!!thump,beat,air:!!air})
+  }
+  if(v.done&&!this.done){
+   g.over=true;g.win=g.player.score>g.cats[1-id].score;
+   this.done=true;clearInterval(this.timer);this.hooks.finish()
+  }
+ }
+ interpolate(dt){
+  const g=this.game;if(!g||!this.targets)return;
+  for(let i=0;i<2;i++){
+   const c=g.cats[i],p=this.targets[i],ease=1-Math.exp(-dt*27);
+   if(c.grip)continue;
+   c.x=mix(c.x,p.x,ease);c.y=mix(c.y,p.y,ease);c.z=mix(c.z,p.z,ease);
+   c.heading+=turn(c.heading,p.head)*ease;
+   c.walk=mix(c.walk,p.walk,ease)
+  }
+  if(g.pair){
+   const h=g.pair;h.t=Math.min(this.view.h[0].t+.057,h.t+dt);wrestlePose(g,h)
+  }
+ }
+}
+Paw.FriendRoom=FriendRoom;
+})();

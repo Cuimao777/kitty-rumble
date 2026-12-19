@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#232326">
+<title>猫咪大作战</title>
+<link rel="icon" href="data:,">
+<link rel="preload" as="image" crossorigin="anonymous" href="city.webp">
+<link rel="preload" as="image" crossorigin="anonymous" href="tabby.webp">
+<link rel="preload" as="image" crossorigin="anonymous" href="floor.webp">
+<link rel="preload" as="image" crossorigin="anonymous" href="bump.webp">
+<link rel="preload" as="fetch" crossorigin="anonymous" href="cat-light.bin">
+<link rel="stylesheet" href="style.css">
+<script defer src="xd-i18n.js"></script>
+<script defer src="xd-play.js"></script>
+<script defer src="world.js"></script>
+<script defer src="fight.js"></script>
+<script defer src="wrestle.js"></script>
+<script defer src="room-core.js"></script>
+<script defer src="rooms.js"></script>
+<script defer src="mesh.js"></script>
+<script defer src="render.js"></script>
+<script defer src="cats.js"></script>
+<script defer src="effects.js"></script>
+<script defer src="voices.js"></script>
+<script defer src="soundbank.js"></script>
+<script defer src="audio.js"></script>
+<script defer src="hud.js"></script>
+<script defer src="studio.js"></script>
+<script defer src="main.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="defs" aria-hidden="true">
+ <symbol id="i-paw" viewBox="0 0 52 52" fill="currentColor" stroke="none">
+  <ellipse cx="7.8" cy="20" rx="5.3" ry="7.7" transform="rotate(-24 7.8 20)"/>
+  <ellipse cx="19.3" cy="11.4" rx="5.6" ry="8" transform="rotate(-9 19.3 11.4)"/>
+  <ellipse cx="32.7" cy="11.4" rx="5.6" ry="8" transform="rotate(9 32.7 11.4)"/>
+  <ellipse cx="44.2" cy="20" rx="5.3" ry="7.7" transform="rotate(24 44.2 20)"/>
+  <path d="M15.5 28.4C20.7 20 30.9 20 36.4 28.2C39.2 32.3 44 34.2 44.2 40C44.4 46.2 39.1 49.4 33.5 47.4C28.1 45.4 24 45.3 18.5 47.3C12.2 49.5 7.7 45.4 7.8 40.4C8 34.6 12.5 32.9 15.5 28.4Z"/>
+ </symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.3 5v14M15.7 5v14" stroke-width="4"/></symbol>
+ <symbol id="i-mute" viewBox="0 0 24 24"><path d="m16 9 6 6m0-6-6 6M10.5 4.2 5.4 8.5H2v7h3.4l5.1 4.3z"/></symbol>
+ <symbol id="i-sound" viewBox="0 0 24 24"><path d="M10.5 4.2 5.4 8.5H2v7h3.4l5.1 4.3zM15 8.3c2.1 1.9 2.1 5.5 0 7.4m3-10.8a9.5 9.5 0 0 1 0 14.2"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 5-7 7 7 7"/></symbol>
+ <symbol id="i-retry" viewBox="0 0 24 24"><path d="M4.4 10A8 8 0 1 1 6 17M4 4v6h6"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+ <symbol id="i-cat" viewBox="0 0 24 24"><path d="M3.2 8 3 3l6 3a15 15 0 0 1 6 0l6-3-.25 5c3.7 8.4-.3 12.5-8.75 12.5S-.5 16.4 3.2 8ZM8 12v1m8-1v1m-5 2.7 1 1 1-1"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4.5Q6 2 8 3l13 8q1.4 1 0 2L8 21q-2 1-2-2z"/></symbol>
+ <symbol id="i-stage" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5zM2 12.5l10 5 10-5M2 17l10 5 10-5"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+ <symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+ <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2 3 6.6 7 .5-5.5 5 1.7 7.1L12 17.4l-6.2 3.8 1.7-7.1-5.5-5 7-.5z"/></symbol>
+ <symbol id="i-fish" viewBox="0 0 32 24"><path d="M7 12C10 5 21 0 30 12c-9 12-20 7-23 0L2 18V6l5 6" fill="currentColor" stroke-width="1.5"/><circle cx="23" cy="10.8" r="1.8" fill="#212835" stroke="none"/></symbol>
+ <symbol id="i-camera" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.6"/><circle cx="12" cy="12" r="2"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></symbol>
+ <symbol id="i-jump" viewBox="0 0 28 28"><path stroke-width="2.9" d="m5 13 9-9 9 9M5 23l9-9 9 9"/></symbol>
+ <symbol id="i-ball" viewBox="0 0 32 32"><circle cx="14" cy="15" r="11.4" fill="#ce4149" stroke="#ffd6be"/><path d="M4 10C12 9 21 16 23 22M7 6Q17 6 25 17M3 14q8 1 14 12M7 24l3-7m7-6 6-3M3 17q1 10 13 10c8-1 8-5 14 0" stroke="#ffdebe"/></symbol>
+ <symbol id="i-tuna" viewBox="0 0 32 32"><path d="M12 18 3 30M10 21 5 18m7 5 3 4" stroke="#ffe29f" stroke-width="3"/><path d="M9 21C5 7 22 2 29 4c3 12-10 23-20 17Z" fill="#61bada" stroke="#d0fbff"/><circle cx="23" cy="9" r="1.5" fill="#1e3443" stroke="none"/><path d="m12 13 4 3m-1-7 4 3"/></symbol>
+ <symbol id="i-mint" viewBox="0 0 32 32"><path d="M5 28 19 9M8 24C2 22 1 12 3 7c6 3 11 9 5 17ZM11 22c7-9 14-6 19-4-3 8-12 10-19 4ZM13 14C14 5 18 2 26 2c0 6-4 13-13 12Z" fill="#36be91" stroke="#abffe0"/></symbol>
+ <symbol id="i-box" viewBox="0 0 32 32"><path d="m3 9 13-7 13 7v14l-13 7-13-7Z" fill="#cb8550" stroke="#ffe3a8"/><path d="m3 9 13 7 13-7m-13 7v14M10 6l13 7v5" stroke="#ffe3a8"/></symbol>
+ <symbol id="i-empty" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="3 4"/><path d="M12 9v6M9 12h6"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><path d="M8.3 8a3.9 3.9 0 0 1 7.8.5c0 3.8-4.1 3.5-4.1 6m0 3.3v.5"/><circle cx="12" cy="12" r="10"/></symbol>
+ <symbol id="i-award" viewBox="0 0 24 24"><path d="M6 4h12v5c0 10-12 10-12 0V4Zm0 2H2q0 7 5 6m11-6h4q0 7-5 6m-5 5v4m-5 0h10"/></symbol>
+ <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10q0 8 7 8t7-8m-7 8v4"/></symbol>
+ <symbol id="i-mix" viewBox="0 0 24 24"><path d="M4 5v4m0 4v6m8-14v8m0 4v2m8-14v2m0 4v8"/><circle cx="4" cy="11" r="2"/><circle cx="12" cy="15" r="2"/><circle cx="20" cy="9" r="2"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3V5Zm7-3v17m6-14v17"/></symbol>
+</svg>
+<main id="play">
+ <canvas id="scene" aria-hidden="true"></canvas>
+ <div id="shade"></div>
+ <canvas id="overlay" aria-hidden="true"></canvas>
+ <div id="safe" hidden>
+  <div id="hud">
+   <header>
+    <button id="score"><span id="portrait"></span><span class="personal"><b><svg><use href="#i-fish"/></svg><span id="points">0</span></b><small id="rank"></small></span></button>
+    <div id="clock"><b id="time">01:30</b><small id="modeTitle"></small></div>
+    <div id="tools"><button id="sound" class="round"></button><button id="pause" class="round"><svg><use href="#i-pause"/></svg></button></div>
+   </header>
+   <button id="radar"><canvas id="map"></canvas><span id="zone"></span></button>
+   <div id="notice" role="status" hidden></div>
+   <div id="effect" hidden></div>
+   <div id="stick"><div class="arrows"><svg viewBox="0 0 100 100"><path d="M44 13l6-6 6 6zM13 44l-6 6 6 6zM44 87l6 6 6-6zM87 44l6 6-6 6z"/></svg></div><div id="thumb"></div></div>
+   <div id="controls">
+    <button id="attack"><svg class="track" viewBox="0 0 100 100" stroke-width="4"><circle cx="50" cy="50" r="46" stroke="#48361d94"/><circle id="gauge" cx="50" cy="50" r="46" pathLength="100" stroke-dasharray="100" stroke="currentColor" transform="rotate(-90 50 50)"/></svg><svg class="paw"><use href="#i-paw"/></svg><span id="action"></span><kbd>J</kbd><span id="charge"><i></i><i></i><i></i></span></button>
+    <button id="item"><span id="itemicon"></span><b id="itemname"></b><kbd>E</kbd></button>
+    <button id="jump"><svg><use href="#i-jump"/></svg><kbd id="jumpkey"></kbd></button>
+    <button id="recenter" class="round"><svg><use href="#i-camera"/></svg><kbd>R</kbd></button>
+   </div>
+   <div id="guide"><b id="cue"></b><span id="instruction"></span></div>
+   <div id="ghost" hidden></div>
+   <div id="pawPing" aria-hidden="true" hidden><svg class="paw"><use href="#i-paw"/></svg></div>
+  </div>
+  <section id="studio" hidden>
+   <div id="studioTop"></div>
+   <div id="studioView"></div>
+   <div id="studioOptions"></div>
+  </section>
+  <section id="veil" hidden><div role="dialog" aria-modal="true" id="panel" tabindex="-1"></div></section>
+ </div>
+ <div id="load"><svg class="paw"><use href="#i-paw"/></svg><span id="loading"></span></div>
+</main>
+</body>
+</html>

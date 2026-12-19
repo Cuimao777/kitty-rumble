@@ -1,0 +1,51 @@
+猫咪大作战  /  Kitty Rumble
+
+The game uses an original rooftop layout, mechanics, procedural set dressing, effects, rig and motion. Cat sounds are edited field recordings. Impacts, footsteps and items combine recorded foley, synthesis and edited Suno material.
+
+Suno-generated material, edited and mixed for this game. Separate from the CC0 recordings below.
+踩过霓虹 / Neon Paws, take B. Music, cut at measured downbeats.
+https://suno.com/song/2f9a1832-13e8-4ae7-bf63-ca296d610df5
+贴身扑压 / Tackle, take A. Selected transients, low body impacts and air movements.
+https://suno.com/song/a6d2f810-5611-493d-8171-9a95b8e8d67b
+
+CC0 source recordings for contact, fur, paper and rooftop ambience. Edited, layered, filtered and looped.
+Joseph SARDIN  https://bigsoundbank.com/punches-3-s0806.html
+Joseph SARDIN  https://bigsoundbank.com/manteau-synthetique-frotte-s1104.html
+Joseph SARDIN and Axeline T.  https://bigsoundbank.com/gift-package-opening-1-s3533.html
+Joseph SARDIN  https://bigsoundbank.com/parisian-ring-road-s1080.html
+Joseph SARDIN  https://bigsoundbank.com/city-garden-atmosphere-s2457.html
+
+Tabby Cat by Grab3D, CC0. Retopologized, simplified, rigged and animated in Blender and in the game.
+https://grab3d.com/models/animals/cat/
+
+Poly Haven, CC0. Environment panorama, materials and normal map, resized and compressed.
+https://polyhaven.com/license
+https://polyhaven.com/a/sunset_jhbcentral
+https://polyhaven.com/a/brick_wall_02
+https://polyhaven.com/a/painted_concrete
+https://polyhaven.com/a/wood_table_001
+https://polyhaven.com/a/concrete_wall_004
+https://polyhaven.com/a/concrete_floor_worn_02
+https://polyhaven.com/a/cracked_concrete
+
+17 recordings used in 25 slices, CC0 1.0. Waveform cut, noise filtered, pitch preserved in the sound gallery.
+Zabuhailo  https://commons.wikimedia.org/wiki/File:Cat_hissing_-_Zabuhailo.wav
+Rudmer_Rotteveel  https://freesound.org/people/Rudmer_Rotteveel/sounds/316915/
+StormMiguel  https://freesound.org/people/StormMiguel/sounds/191938/
+Joseph SARDIN  https://bigsoundbank.com/two-cats-fighting-s0817.html
+Joseph SARDIN  https://bigsoundbank.com/cat-purr-s0436.html
+Joseph SARDIN  https://bigsoundbank.com/little-meow-of-a-cat-1-s0494.html
+Joseph SARDIN  https://bigsoundbank.com/meow-cat-1-s1889.html
+Joseph SARDIN  https://bigsoundbank.com/meow-cat-3-s1891.html
+Joseph SARDIN  https://bigsoundbank.com/meow-cat-7-s1895.html
+Joseph SARDIN  https://bigsoundbank.com/cat-roar-1-s1881.html
+Joseph SARDIN  https://bigsoundbank.com/growling-cat-1-s1885.html
+Joseph SARDIN  https://bigsoundbank.com/cat-roar-2-s1882.html
+Joseph SARDIN  https://bigsoundbank.com/growling-cat-2-s1886.html
+Joseph SARDIN  https://bigsoundbank.com/cat-roar-3-s1883.html
+Joseph SARDIN  https://bigsoundbank.com/growling-cat-3-s1887.html
+Joseph SARDIN  https://bigsoundbank.com/cat-roar-4-s1884.html
+Joseph SARDIN  https://bigsoundbank.com/growling-cat-4-s1888.html
+
+No footage or research motion data is redistributed in the game. The cat movements are original skeletal animation and real-time two-character posing. References and research assets are documented separately.
+All media required during play is bundled in the game. No analytics outside the TapTap Play host.
