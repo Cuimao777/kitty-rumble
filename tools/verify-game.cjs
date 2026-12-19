@@ -7,6 +7,18 @@ const {Match,STEP,dist}=Paw;
 const poses=new Set();
 for(let v=0;v<135;v++)poses.add(Paw.traits({traits:v}).join('.'));
 assert.equal(poses.size,135);
+// Practice uses the duel simulation but deliberately removes every pickup.
+// A nearby site in the shared map must not become a pickup in that scene.
+{
+ const drill=Paw.duel(()=>{});
+ drill.stage=0;drill.pickups=[];
+ const {x,y,z}=Paw.map.pickups[0];
+ Object.assign(drill.player,{x,y,z,hand:null});
+ const score=drill.player.score;
+ assert.doesNotThrow(()=>drill.acquire(drill.player));
+ assert.equal(drill.player.score,score);
+ assert.equal(drill.player.hand,null);
+}
 let contact=0;
 function battle({escape=false,attack=true,playerInputs=0,enemyInputs=0}={}){
  const actions=[],m=Paw.duel((k,d)=>actions.push(k)),a=m.player,b=m.cats[1];

@@ -33,7 +33,7 @@ function radar(g,cv,large=false){
  const p=g.player;
  for(const c of g.cats){
   if(c===p)continue;
-  const r=large?.677:1.083;dot(c.x,c.z,r+.32,'#23313f');dot(c.x,c.z,r,c.wind?'#ff6044':'#fff8e9')
+  const r=large?.677:1.083;dot(c.x,c.z,r+.32,'#23313f');dot(c.x,c.z,r,c.wind?'#ff6044':c.id===g.rival?'#51e7ff':'#fff8e9')
  }
  z.translate(p.x,p.z);z.rotate(g.yaw);z.scale(large?.7:1,large?.7:1);
  z.fillStyle='#8dfff54f';z.beginPath();z.moveTo(0,0);z.lineTo(-3.21,-5.8);z.lineTo(3.21,-5.8);z.fill();
@@ -107,7 +107,7 @@ class Hud{
   }
   if(!p.hand&&g.stage===2)el('itemname',Math.ceil(p.refill)+'s');
   el('points',p.score);el('rank',tr(g.duel?'rank2':'rank',{rank:g.rank}));
-  el('time',clock(g.time));el('modeTitle',tr(g.duel?'duel':'stages.'+g.stage));
+  el('time',clock(g.time));el('modeTitle',tr(g.duel?'duel':g.rival!=null?'livePK':'stages.'+g.stage));
   $('clock').classList.toggle('urgent',g.time<=10);
   const enabled=p.charge>=3||p.air>.088||p.grip;
   el('action',tr(h?'wrestle':p.air>.088?'dive':p.charge>=3?'spin':'swat'));
@@ -152,9 +152,10 @@ class Hud{
    if(m.obstruction(...cam.eye,c.x-cam.eye[0],c.y+.506-cam.eye[1],c.z-cam.eye[2])<.952)continue;
    if(!c.wind&&labels.some(v=>Math.abs(v.x-p.x)<54&&Math.abs(v.y-p.y)<28))continue;
    labels.push(p);
-   const l=c.wind?'!':c.shield?'◆':String(c.score),lead=leader===c;
-   const sz=clamp(10+.014*p.s,11,15),z=c.wind?'#ff553e':lead?'#ffe289':c.shield?'#9be2ff':'#fff7e1';
-   const x=clamp(p.x,25,width-25),y=p.y-(c.wind?13:9)-Math.cos(t*3+c.id)*1.44;
+   const rival=c.id===g.rival;
+   const l=c.wind?'!':c.shield?'◆':(rival?'PK · ':'')+c.score,lead=leader===c;
+   const sz=clamp(10+.014*p.s,11,15),z=c.wind?'#ff553e':rival?'#6cf1ff':lead?'#ffe289':c.shield?'#9be2ff':'#fff7e1';
+   const margin=rival?42:25,x=clamp(p.x,margin,width-margin),y=p.y-(c.wind?13:9)-Math.cos(t*3+c.id)*1.44;
    q.font='850 '+sz+'px system-ui';
    const wide=q.measureText(l).width+(c.wind||c.shield?15:29);
    q.fillStyle=c.wind?'#b62e25ed':'#12212ade';boxPath(q,x-wide/2,y-10,wide,20,9);q.fill();

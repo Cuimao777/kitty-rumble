@@ -30,7 +30,7 @@
   "poster": "#c3825c",
   "mark": "🐾",
   "ai": true,
-  "takeover": "continue",
+  "takeover": "fresh",
   "demo": {
     "maxMs": 16500,
     "maxLevel": 1,
@@ -39,6 +39,6 @@
   "multiplayer": {
     "maxPlayers": 2,
     "tickRate": 20,
-    "matchmaking": false
+    "matchmaking": true
   }
 }
