@@ -17,14 +17,14 @@ async function geometry(f){
  if(new Uint8Array(bytes)[0]!==31)return bytes;
  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
-const pref={skin:0,traits:0,stage:0,mute:false,quiet:matchMedia('(prefers-reduced-motion:reduce)').matches,zoom:2.34,pitch:.383,rounds:0,wins:0,won:0,stamps:0,live:null,records:[0,0,0]};
+const pref={skin:0,traits:0,stage:0,dropIn:true,mute:false,quiet:matchMedia('(prefers-reduced-motion:reduce)').matches,zoom:2.34,pitch:.383,rounds:0,wins:0,won:0,stamps:0,live:null,records:[0,0,0]};
 let store={};
 try{
  if(inFeed)store=JSON.parse(window.name||'{}').feedStore||{};
  const d=JSON.parse((inFeed?store[KEY]:localStorage.getItem(KEY))||'{}');
  for(const k of ['skin','traits','stage','rounds','wins','won','stamps'])if(Number.isSafeInteger(d[k])&&d[k]>=0)pref[k]=d[k];
  if(pref.skin>5)pref.skin=0;if(pref.traits>134)pref.traits=0;if(pref.stage>2)pref.stage=0;
- for(const k of ['mute','quiet'])if(typeof d[k]==='boolean')pref[k]=d[k];
+ for(const k of ['mute','quiet','dropIn'])if(typeof d[k]==='boolean')pref[k]=d[k];
  if(d.mix&&typeof d.mix==='object')pref.mix=d.mix;
  if(Number.isFinite(d.pitch))pref.pitch=clamp(d.pitch,-.08,1.135);
  if(Number.isFinite(d.zoom))pref.zoom=clamp(d.zoom,1.32,4.56);
@@ -63,10 +63,27 @@ function inviteText(state){
   state==='open'||state==='ready'?'connected':'connecting';
  el('roomInfo',tr(status))
 }
+function tryDropIn(){
+ // Only a new, foreground player round can enter matchmaking. Resuming a
+ // save, returning from a duel or closing a channel must never enqueue again.
+ if(!ready||!running||!inFeed||mode!=='human'||document.hidden||page||friend||
+    !liveCap||!pref.dropIn||g.demo||g.over||g.stage!==0||g.triedRoom||g.elapsed>.6||hud.reenter)return;
+ g.triedRoom=true;
+ openFriend('match',undefined,true)
+}
 function leaveFriend(reason=''){
  if(!friend)return;
- const prior=beforeRoom;
- friend.close();friend=null;beforeRoom=null;
+ const prior=beforeRoom,room=friend;
+ room.close();friend=null;beforeRoom=null;
+ if(room.drop){
+  if(reason==='left')pref.dropIn=false;
+  if(!room.game){if(reason==='left')save();return}
+  // Keep the last authoritative rooftop, including the guest's own cat.
+  room.continueSolo();g.triedRoom=true;carry=0;prev=timeNow();
+  clearInput();closePage();save();state(true);
+  if(reason&&reason!=='left')announce(tr('soloFallback'),2);
+  return
+ }
  if(prior){
   g=prior.game;result=prior.result;firstControl=prior.control;hud.reenter=prior.resume;
   visual=prior.visual;endAt=prior.endAt;lastSecond=0;saveAt=timeNow();carry=0
@@ -76,23 +93,36 @@ function leaveFriend(reason=''){
  if(reason)hud.notify(tr(['fullroom','lost'].includes(reason)?reason:reason==='closed'?'roomClosed':'errorRoom'),2.16);
  if(g.over)show('over')
 }
-function openFriend(action,code){
- if(!(nearbyMode?nearCap:liveCap)||friend||g.demo||mode!=='human'||!running||document.hidden)return;
- save();
- beforeRoom={game:g,result,control:firstControl,resume:hud.reenter,visual,endAt};
+function openFriend(action,code,drop=false){
+ const nearby=!drop&&nearbyMode;
+ if(!(nearby?nearCap:liveCap)||friend||g.demo||mode!=='human'||!running||document.hidden)return;
+ if(!drop){
+  save();beforeRoom={game:g,result,control:firstControl,resume:hud.reenter,visual,endAt}
+ }
  friend=new Paw.FriendRoom(platform,pref.skin,{
   emit:event,status:inviteText,exit:leaveFriend,
+  rival:id=>announce(tr(id===null?'botBack':'rivalIn'),1.65),
   enter:match=>{
-   g=match;result=null;firstControl=false;hud.reenter=false;closePage();clearInput();
+   if(match.shared){
+    match.triedRoom=true;match.zoom=g.zoom;match.pitch=g.pitch;
+    if(drop&&match.player.id===0&&match.tick<90)match.yaw=g.yaw;
+    beforeRoom=null
+   }
+   g=match;result=null;firstControl=!!g.shared;hud.reenter=false;closePage();
+   if(!drop)clearInput();
    camera.reset();fx.reset();hud.banner=null;$('notice').hidden=true;
    hud.locale(g,sound);resize();state(true)
   },
   finish:()=>{
-   sound.event('end',{},g,g.yaw);clearInput();show('versus');state(true)
+   sound.event('end',{},g,g.yaw);
+   if(g.shared){
+    friend.close();friend=null;beforeRoom=null;closePage();complete();show('over');return
+   }
+   clearInput();show('versus');state(true)
   }
  },pref.traits);
- show('invite');
- try{friend.open(action,code,nearbyMode)}catch(_){leaveFriend('error')}
+ if(!drop)show('invite');
+ try{friend.open(action,code,nearby,drop)}catch(_){leaveFriend('error')}
 }
 function roomStatus(){
  const f=friend;
@@ -104,6 +134,12 @@ function roomStatus(){
  }
 }
 function renderRooms(){
+ if(page==='live'&&friend?.drop){
+  return header(tr('stages.0')+' · '+clock(g.time),false)+
+   '<p>'+tr(g.rival==null?'openRoof':'liveRoof')+'</p>'+
+   button('close','play',tr('playRoom'),'main fill')+gyroButton()+
+   button('solo','back',tr('goSolo'),'fill')+'<p class="space">'+tr('soloHint')+'</p>'
+ }
  if(page==='rooms'){
   const label=esc(tr(nearbyMode?'nearCode':'enterCode'));
   const tabs=liveCap&&nearCap?'<div class="grid">'+
@@ -159,11 +195,11 @@ function haptic(style){
 function complete(){
  if(g.demo||result)return;
  const p=g.player,old=pref.stamps,rec=pref.records[g.stage],ok=g.win&&g.personal>0;
- if(ok){pref.wins++;pref.won|=1<<g.stage}
+ if(ok&&!g.inherited){pref.wins++;pref.won|=1<<g.stage}
  pref.rounds++;pref.stage=g.stage;pref.records[g.stage]=Math.max(rec,g.personal);
- for(const [j,f]of [p.hits>0,p.airHits>0,p.biggest>=5,p.zones===31,p.used===15,pref.won===7].entries())if(f)pref.stamps|=1<<j;
+ if(!g.inherited)for(const [j,f]of [p.hits>0,p.airHits>0,p.biggest>=5,p.zones===31,p.used===15,pref.won===7].entries())if(f)pref.stamps|=1<<j;
  pref.live=null;result={newStamps:pref.stamps&~old,record:g.personal>rec};
- endAt=visual;clearInput();save(false);send('round',{score:p.score,visit});state(true)
+ endAt=visual;clearInput();save(false);send('round',{score:g.shared?g.personal:p.score,visit});state(true)
 }
 function event(k,d){
  fx.event(k,d,g);sound.event(k,d,g,g.yaw+(camera.orbit||0));
@@ -201,7 +237,7 @@ function fresh(demo=mode==='ai',stageId=pref.stage,restore=false){
  if(restore&&!demo)try{old=Match.resume(pref.live,event)}catch(_){}
  g=old||new Match({seed:demo?(seed||273163):(Date.now()+Math.floor(Math.random()*1e6))>>>0,stage:demo?0:stageId,skin:demo?0:pref.skin,demo,emit:event});
  if(!demo&&!old){g.pitch=pref.pitch;g.zoom=pref.zoom;g.player.traits=pref.traits}
- result=null;hud.reenter=!!old;firstControl=false;
+ result=null;hud.reenter=!!old;g.triedRoom=!!old;firstControl=false;
  demoAt=0;demoStep=0;demoTurns=0;endAt=0;lastZone=0;lastSecond=0;carry=0;visual=0;idleTime=0;playAt=0;
  hud.locale(g,sound);
  if(ready){resize();state(true)}
@@ -217,12 +253,9 @@ function setMode(next,restore=false){
   if(friend)leaveFriend();save();mode='ai';fresh(true);return
  }
  if(mode==='human')return;
- mode='human';clearInput();hud.dot(null);closePage();
- if(restore&&pref.live)fresh(false,pref.stage,true);
- else if(g.over)fresh(false);
- else{g.takeControl();hud.reenter=false;pref.stage=g.stage;if(g.player.skin!==pref.skin||pref.traits)applyCat(pref.skin,pref.traits);
-  hud.locale(g,sound);resize()}
- state(true)
+ // Demo actions and scores are local. A public round starts from the
+ // referee's roof, while a saved round always resumes on this device.
+ mode='human';hud.dot(null);fresh(false,pref.stage,restore);tryDropIn()
 }
 function resize(){
  v=layout(innerWidth,innerHeight,safe);
@@ -250,7 +283,8 @@ function pressStart(){
 }
 function perform(k,id=-1,a=null){
  if(g.over||page||!running)return;
- if(friend?.game){friend.push(k);return}
+ if(!g.demo)tryDropIn();
+ if(friend){friend.push(k,id,a);if(friend.game)return}
  if(!g.demo){
   if(k==='item'&&!g.player.hand&&!g.pair){announce(tr('nada'),1.21);return}
   pressStart()
@@ -471,6 +505,7 @@ panel.addEventListener('change',e=>{
 });
 function show(next,via=''){
  if(g.demo)return;
+ if(friend?.drop&&!friend.game)leaveFriend();
  if(friend?.game&&next==='pause')next='live';
  if(studio.open&&next==='mix'&&via==='drill'){
   if(page!=='mix')studio.via=returnPage;
@@ -489,7 +524,8 @@ function show(next,via=''){
  if(['rooms','invite','live','versus'].includes(page))s=renderRooms();
  else if(page==='pause'){
   s=header(tr('home'),false)+'<div class="group">'+face(p.skin)+'<div><b>'+stageName+' · '+clock(g.time)+'</b><small>'+stats+'</small></div><strong>'+tr('tally',{n:p.score})+'</strong></div>'+
-  button('close','play',tr(g.started?'play':'start'),'main fill')+(liveCap||nearCap?button('rooms','cat',tr('rooms'),'fill friend'):'')+gyroButton()+'<div class="grid">'+
+  button('close','play',tr(g.started?'play':'start'),'main fill')+(liveCap||nearCap?button('rooms','cat',tr('rooms'),'fill friend'):'')+
+  (liveCap?button('toggleDrop','paw',tr('dropNext')+' · '+tr(pref.dropIn?'on':'off'),'fill'):'')+gyroButton()+'<div class="grid">'+
   [['coats','cat','mycat'],['voices','mic','voices'],['help','help','help'],['modes','stage','modes'],['awards','award','awards'],['map','map','map']].map(a=>button(a[0],a[1],tr(a[2]))).join('')+
   button('mix','mix',tr('mix'))+button('retry','retry',tr('restart'))+'</div>'+
   '<div class="grid">'+button('drill','paw',tr('drill'),'friend')+button('review','play',tr('review'),'friend')+'</div>'+
@@ -499,7 +535,7 @@ function show(next,via=''){
   s='<div class="hdr"><div><small>'+stageName+' · '+tr('summary')+'</small><h2>'+tr(g.win?'victory':'place',{n:g.rank})+'</h2></div>'+face(p.skin)+'</div>'+
   '<p>'+(tag||(result?.record?tr('record'):tr('stageBest',{n:pref.records[g.stage]})))+'</p>'+
   '<div class="kv">'+[[p.hits,'hits'],[p.pins,'pins'],[p.biggest,'biggest']].map(([n,t])=>'<div><strong>'+n+'</strong><small>'+tr(t)+'</small></div>').join('')+'</div>'+
-  g.leaders.map((c,j)=>'<div class="standing '+(c.id?'':'me')+'"><span>'+(j+1)+'</span>'+face(c.skin)+'<b>'+tr('coats.'+c.skin)+(c.id?'':' · '+tr('me'))+'</b>'+icon('fish')+'<strong>'+c.score+'</strong></div>').join('')+
+  g.leaders.map((c,j)=>'<div class="standing '+(c!==p?'':'me')+'"><span>'+(j+1)+'</span>'+face(c.skin)+'<b>'+tr('coats.'+c.skin)+(c!==p?'':' · '+tr('me'))+'</b>'+icon('fish')+'<strong>'+c.score+'</strong></div>').join('')+
   button('retry','retry',tr('retry'),'main fill')+'<div class="grid">'+button('modes','stage',tr('modes'))+button('coats','cat',tr('mycat'))+'</div>'+button('review','play',tr('review'),'fill friend')
  }else{
   s=header(tr(page==='coats'?'mycat':page),!!via);
@@ -531,6 +567,8 @@ async function menu(go){
  activity();
  if(page==='versus'&&go!=='leave')return;
  if(go==='leave'||page==='invite'&&go==='back'){leaveFriend();return}
+ if(go==='solo'){leaveFriend('left');show('pause');return}
+ if(go==='toggleDrop'){pref.dropIn=!pref.dropIn;save();show('pause');return}
  if(go==='gyro'){
   if(!running||document.hidden||mode!=='human'||g.demo||!gyroSupported)return;
   gyro.enabled=!gyro.enabled;closePage();
@@ -676,7 +714,11 @@ function loop(ms){
  if(!page){
   visual+=dt;hud.update(dt);
   if(g.demo)demo(span);
-  else if(!g.over){if(gyro.enabled)gyro.update();updateDrive()}
+  else if(!g.over){
+   // Never replace an established local round with a delayed first snapshot.
+   if(friend?.drop&&!friend.game&&g.elapsed>.6)leaveFriend();
+   tryDropIn();if(gyro.enabled)gyro.update();updateDrive()
+  }
   else gyro.stop();
   if(friend?.game){roomStatus();fx.update(dt)}
   else if(!hud.reenter&&g.started&&!g.over){
@@ -724,7 +766,6 @@ addEventListener('message',e=>{
    break;
   case 'run':
    running=!!m.on;if(m.visit!=null)visit=m.visit;
-   // TapTap pauses the frame while asking the player to confirm a room.
    // A temporary pause is not a channel close or a handback to the demo.
    if(running){startLoop();state(true)}else{save();stopLoop()}break;
   case 'motion.status':

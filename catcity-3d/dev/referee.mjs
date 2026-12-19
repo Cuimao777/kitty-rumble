@@ -1,4 +1,4 @@
-// Built by tools/build-room.cjs for human duels.
+// Built by tools/build-room.cjs for drop-in rumbles and duels.
 const Paw={};
 /* World metres. A walking surface, a ramp or a prop has a single definition used
    for game collisions, visibility, camera clipping, navigation and drawing. */
@@ -152,6 +152,45 @@ Object.assign(Paw,{clamp,TAU,mix,dist,angle,turn,rng,items,colors,zones,map});
 'use strict';
 const {clamp,dist,turn,angle,map:m,items}=Paw;
 const {sin,cos,hypot,abs,max,min}=Math,STEP=1/90,walkRadius=.21;
+// Nearest reachable waypoint from a small BFS, cached by each cat until it turns.
+// Low barriers are jumpable, steep roof changes require a ramp.
+const NX=61,NZ=52,DX=.674;
+const point=(i,j)=>({x:(i-30)*DX,z:(j-25.5)*DX});
+const queue=new Int16Array(NX*NZ),prev=new Int16Array(NX*NZ);
+const index=(x,z)=>clamp(Math.round(x/DX+30),0,NX-1)+clamp(Math.round(z/DX+25.5),0,NZ-1)*NX;
+const directions=[1,-1,NX,-NX,1+NX,1-NX,NX-1,-1-NX];
+function node(k){
+ const p=point(k%NX,Math.floor(k/NX));p.y=m.surface(p.x,p.z,.31);return p
+}
+// One character per tile. Eight bits encode the walkable edges, 512 is a wall.
+// The sandbox build evaluates this once so starting a room needs no terrain scan.
+const graph="ȀȀȀȀȀȀĕŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗņȀȀȀȀȀȀȀȀĕŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗŗņȀȀȀȀȀȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǯǫƻƿǿǿǿǎȀȀȀȀȀȀȀȀȀȀȀȀĽǿǿǿǿǯǫƫƻƿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǮȀȀƽǿǿǿǎȀȀȀȀȀȀȀȀȀȀȀȀĽǿǿǿǿǮȀȀȀƽǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀȀŽǿǿǿǿǿǿǿǿǿǿǿǞȀȀŽǿǿǿǎȀȀȀȀȀȀȀȀȀȀȀȀŽǿǿǿǿǞȀȀȀŽǿǯǫƫƫƫƫƻƿǿǞȀȀȀŕŗŗŗŷſǯǫƫƫƫƫƻƿǿǿǿǟǗŷſǿǿǿǞȀȀȀȀȀȀĕŗŗŗŗŷſǿǿǿǿǟǗŗŷſǿǮȀȀȀȀȀȀƽǿǟǗŗŷſǿǿǿǿǿǮȀȀȀȀȀȀƽǿǿǿǿǿǿǿǿǿǿǟǗŗŗŗŗņĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀĩƻƿǿǿǿǿǿǿǿǯǫƊȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀȀƽǿǿǿǿǿǿǿǮȀȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀȀŽǿǿǿǿǿǿǿǞȀȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǞȀȀȀȀȀȀŕŷſǿǿǿǿǿǿǿǟǗŖȀȀȀȀȀȀŽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǟǗŗŗŗŗŷſǿǿǿǿǿǿǿǿǿǿǿǟǗŗŗŗŗŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĩƻƿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀƽǿǿǿǿǿǿǿǿǿǿǿǿǿǿŗŗŗŗŗŗŗŗŗņǿǿǿǿǿǿǿĕŗŗŗŗŗŗŗŗņǫƫƫƫƫƫƻƿǿǿǿǿǿǿǿǿǎȀȀŽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎǿǿǿǿǿǿǿĽǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀƽǿǿǿǿǿǿǿǿǎĕŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǟǿǿǿǿǿǿǿſǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǞȀȀȀȀȀȀȀĽǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯǫƫƫƻƿǿǿǿǿǟǗŗŗŗŗŗŗſǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǮȀȀȀȀƽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǞȀȀȀȀŽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯƫƫƫƫƻƿǿǿǿǿǿǿǿǿǿǿǟǗŗŗŷůǫƫƫƫƻƿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀƽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǮȀȀȀȀȀƭǫƫƻƿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǯǫƫƻƿǿǿǿǿǿǎȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀĬȀȀȀƽǿǿǯǫƻƿǿǿǿǿǿǎĽǿǿǿǿǿǮȀȀȀƽǿǿǿǿǿǎȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀĜȀȀȀŽǿǿǮȀȀƽǿǿǿǿǿǎĽǿǿǿǿǿǎȀȀȀĽǿǿǿǿǿǎȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀĝǗŗŷſǿǿǞȀȀŽǿǿǿǿǿǎĩƫƻƿǿǿǎȀȀȀŽǿǿǿǿǿǎȀȀȀȀȀĭǫƫƫƻƿǿǿǿǿǿǿǯǫƻƿǎȀȀȀȀȀĽǿǿǿǿǿǿǟǗŗſǿǿǿǿǿǎȀȀȀƽǿǿǟŗŗŷſǿǿǿǿǿǞȀȀȀȀȀĬȀȀȀȀƽǿǿǿǿǿǿǮȀȀƽǞȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǟǗŖȀȀȀŜȀȀȀȀŽǿǿǿǿǿǿǞȀȀŽǟǗŗŗŗņſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀŽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǟǗŗŷşǗŗŗŷſǿǿǿǿǿǿǟǗŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĕŗŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯǫƫƫƫƊĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǮȀȀȀȀȀĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯƫƫƫƫƫƻƿǿǿǿǎȀȀȀȀȀĽǿǿǿǿǿǿǿǯǫƻƿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎȀȀȀȀȀȀƽǿǿǿǎȀȀȀȀȀĩƫƻƿǿǿǿǿǮȀȀƽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯǫƻƿǿǎȀȀȀȀȀȀĽǿǿǿǟŗŗŗŗņȀȀȀƽǿǿǿǿǞȀȀŽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǮȀȀƽǎǞȀȀȀȀȀȀŽǿǿǿǿǿǿǿǿǎȀȀȀŽǿǿǿǿǟǗŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǞȀȀŽǞǟǗŗŗŗŗŷſǿǿǿǿǿǿǿǿǎĕŗŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǟǗŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯǫƻƿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǮȀȀƽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǞȀȀŽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǟǗŷſǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĽǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǎĩƫƻƿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯƫƫƫƫƫƻƿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǿǯǫƫƊȀȀȀƽǿǿǿǿǿǯƫƫƻƿǿǿǿǿǿǿǯǫƫƫƿǿǿǎȀȀȀȀȀȀƽǿǯǫƫƫƿǿǿǿǿǿǿǯǫƫƫƿǿǿǿǿǿǮȀȀȀȀȀȀĽǿǿǿǿǿǎȀȀȀƽǿǿǿǿǿǿǮȀȀȀĽǿǿǎȀȀȀȀȀȀĽǿǮȀȀȀĽǿǿǿǿǿǿǮȀȀȀĽǿǿǿǿǿǎȀȀȀȀȀȀĩƫƫƫƫƫƊȀȀȀĩƫƫƫƫƫƫƊȀȀȀĩƫƫƊȀȀȀȀȀȀĩƫƊȀȀȀĩƫƫƫƫƫƫƊȀȀȀĩƫƫƫƫƫƊȀȀȀ";
+function nearNode(p){
+ const k=index(p.x,p.z);if(graph.charCodeAt(k)!==512)return k;
+ let d=Infinity,a=k;
+ for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+  const b=k+i+j*NX;if(b<0||b>=graph.length||graph.charCodeAt(b)===512)continue;
+  const r=dist(p,node(b));if(r<d){a=b;d=r}
+ }
+ return a
+}
+function path(a,b){
+ const start=nearNode(a),goal=nearNode(b);
+ if(start===goal)return null;
+ let r=0,w=1;queue[0]=start;prev.fill(-1);prev[start]=start;
+ while(r<w){
+  const next=queue[r++];
+  if(next===goal)break;
+  let mask=graph.charCodeAt(next)&255;
+  for(let j=0;mask;j++,mask>>=1)if(mask&1){
+   const k=next+directions[j];if(prev[k]<0){prev[k]=next;queue[w++]=k}
+  }
+ }
+ if(prev[goal]<0)return null;
+ let k=goal,last=k;
+ while(prev[k]!==start){last=k;k=prev[k]}
+ return node(last)
+}
 function cat(id,skin,where){
  const [x,z,face]=where;
  return {id,bot:id!==0,skin,x,y:m.surface(x,z),z,face,heading:face,turn:1,walk:0,move:0,vx:0,vy:0,vz:0,kx:0,kz:0,
@@ -274,7 +313,7 @@ class Match{
  }
  points(c,n){
   c.score+=n;c.earned+=n;
-  if(!c.id&&!this.demo)this.personal+=n
+  if(c===this.player&&!this.demo)this.personal+=n
  }
  hit(c,o,dx,dz,kind,heavy){
   if(o.iframe)return false;
@@ -299,10 +338,10 @@ class Match{
   if(!heavy&&c.charge<3){c.charge++;if(c.charge===3)this.emit('full',{c})}
   const stolen=min(o.score,(heavy?3:1)+(boosted?1:0));
   o.score-=stolen;c.stolen+=stolen;
-  if(!o.id&&!this.demo)this.personal=max(0,this.personal-stolen);
+  if(o===this.player&&!this.demo)this.personal=max(0,this.personal-stolen);
   const n=stolen+1+(c.chain>=3?1:0);
   this.points(c,n);
-  if(!c.id||!o.id)this.stop=max(this.stop,heavy?.084:.055);
+  if(!c.bot||!o.bot)this.stop=max(this.stop,heavy?.084:.055);
   this.emit('hit',{c,o,dx,dz,n,stolen,heavy,kind});return true
  }
  radial(c,r,kind,full=false){
@@ -350,6 +389,59 @@ class Match{
    }
   }
  }
+ think(c,dt){
+  if(c.stagger||c.slam||c.attack||c.wind||c.lock)return [0,0,false];
+  if(c.id===1&&this.elapsed<1.24){c.face=angle(this.player.x-c.x,this.player.z-c.z);return [0,0,false]}
+  if(c.think<=0){
+   c.think=.24+this.rand()*.17;
+   let best=Infinity,focus=-1;
+   for(const q of this.cats){
+    if(q===c||q.grip)continue;
+    let cost=dist(c,q)*(.93+this.rand()*.15)+(q.shield?2.13:0)+(q.iframe?1.15:0)-min(2.2,q.score*.085);
+    if(c.style===1)cost*=.82;
+    if(!q.bot&&c.id===1)cost*=.69;
+    if(!q.bot&&this.cats.filter(o=>o!==c&&o.bot&&o.focus===q.id&&dist(o,q)<4).length>=2)cost+=4.1;
+    if(q.id===c.focus)cost-=.63;
+    if(cost<best){best=cost;focus=q.id}
+   }
+   if(c.style===1&&this.elapsed%9<3.2)best*=.43;
+   if(c.id===1&&this.elapsed<5)best*=.51;
+   if(c.retreat>0)best=Infinity;
+   for(const p of this.pickups){
+    if(p.cd||(!p.value&&c.hand))continue;
+    const r=dist(c,p);if(r>(c.retreat?19:13))continue;
+    let cost=r*(p.type==='gold'?(this.stage===1?.31:.51):p.value?(c.style===2?.85:1.34):.84)+(c.style===1?2.17:.74);
+    if(c.retreat&&c.attacker>=0&&dist(p,this.cats[c.attacker])<3.1)cost+=6.4;
+    if(p.id+10===c.focus)cost-=.52;
+    if(cost<best){best=cost;focus=p.id+10}
+   }
+   if(focus!==c.focus)c.via=null;
+   c.focus=focus
+  }
+  const foe=c.focus>=0&&c.focus<this.cats.length;
+  const q=(foe?this.cats[c.focus]:this.pickups[c.focus-10])||this.player;
+  const d=dist(c,q),see=m.sees(c,q),a=angle(q.x-c.x,q.z-c.z);
+  if(c.hand&&!c.weaponCd&&foe&&see&&this.elapsed>1.7&&
+    ((c.hand==='box'&&d<3.14)||(c.hand==='ball'&&d<8.35&&d>1.7)||
+    (c.hand==='mint'&&d<5.31)||(c.hand==='tuna'&&d<2.83))){
+   if(this.use(c,a,q.id)){c.ready=max(.41,c.ready);return [0,0,false]}
+  }
+  if(foe&&see&&d<1.95&&abs(q.y-c.y)<.95&&!c.ready&&!q.iframe){
+   c.wind=.275+this.rand()*.172;c.aid=q.id;c.face=a;
+   this.emit('warn',{c,o:q});return [0,0,false]
+  }
+  if(foe&&d<1.14&&c.ready>.26&&see)return [cos(a)*.6-sin(a)*.4,-sin(a)*.6-cos(a)*.4,false];
+  if(!c.route||!c.via||dist(c,c.via)<.4){
+   c.route=.47;
+   const need=d>1.03&&(!see||q.y-c.y>.85||m.obstruction(c.x,c.y+.39,c.z,q.x-c.x,q.y-c.y,q.z-c.z,.245)<.99);
+   c.via=need?path(c,q):{x:q.x,z:q.z,y:q.y,direct:true}
+  }
+  const dst=c.via&&!c.via.direct?c.via:q;
+  const x=dst.x-c.x,z=dst.z-c.z,len=max(.1,hypot(x,z)),ux=x/len,uz=z/len;
+  const rise=m.surface(c.x+ux*.62,c.z+uz*.62,.22)-c.y;
+  if((rise>.25&&rise<1.37||d<1.58&&q.y-c.y>.45||c.wall>.01&&rise<1.55)&&c.ground)this.jump(c);
+  return [ux,uz,!!c.retreat||d>5.9&&c.style===1]
+ }
  move(c,dx,dz){
   const oldX=c.x,oldZ=c.z;
   let x=clamp(oldX+dx,-m.W+m.pad,m.W-m.pad),z=clamp(oldZ+dz,-m.D+m.pad,m.D-m.pad);
@@ -371,8 +463,8 @@ class Match{
    if(c.wind>.14)c.face=angle(o.x-c.x,o.z-c.z);
    if(!c.wind)this.attack(c,c.face,c.aid)
   }
-  const drive=this.duel?this.controls[c.id].move:this.input;
-  const [x,z,boost]=[drive.x,drive.z,drive.boost];
+  const drive=this.controls?.[c.id]?.move||this.input;
+  const [x,z,boost]=c.bot?this.think(c,dt):[drive.x,drive.z,drive.boost];
   const dir=hypot(x,z),pace=(c.bot?(c.style===2?3.27:3.05):4.36)*(boost?1.4:1)*(c.mint?1.4:1);
   if(!c.lock&&!c.stagger&&!c.wind){
    const t=1-Math.exp(-(c.ground?20:8)*dt);
@@ -417,8 +509,13 @@ class Match{
   if(this.stop>0){this.stop=max(0,this.stop-dt);return}
   this.elapsed+=dt;this.time=max(0,this.duration-this.elapsed);this.tick++;
   if(this.pairs.length)this.struggle(dt);
-  for(let j=0;j<(this.duel?2:1);j++){
-   const k=this.duel?(j+(this.tick%2))%2:0,p=this.cats[k],queue=this.duel?this.controls[k].queue:this.queued,input=this.duel?this.controls[k].move:this.input;
+  // Controllers belong to cats, even when a newcomer takes a different cat
+  // from the previous occupant of the same network seat.
+  const count=this.controls?this.cats.length:1;
+  for(let j=0;j<count;j++){
+   const p=this.controls?this.cats[(j+this.tick)%count]:this.player;
+   if(p.bot)continue;
+   const ctrl=this.controls?.[p.id],queue=ctrl?ctrl.queue:this.queued,input=ctrl?ctrl.move:this.input;
    for(let i=0;i<queue.length;i++){
    const q=queue[i],a=q.a??(input.x||input.z?angle(input.x,input.z):Math.PI-input.yaw);
    const took=q.action==='jump'?this.jump(p):q.action==='item'?this.use(p,a,q.id):this.attack(p,a,q.id);
@@ -550,10 +647,10 @@ function link(c,o){
  const x=(c.x+o.x)*.5,z=(c.z+o.z)*.5,floor=m.height(x,z);
  if(abs(c.y-floor)>.05||!floorSpace(x,z,floor))return false;
  const d=dist(c,o);if(d<.39||d>1.237)return false;
- const local=!c.id||!o.id;
+ const local=c===this.player||o===this.player;
  const style=(c.grips+o.grips*2+c.id+(this.tick<90?0:Math.floor(this.rand()*3)))%3;
  const h={a:c.id,b:o.id,x,z,cx:x,cz:z,dir:angle(o.x-c.x,o.z-c.z),floor,distance:d,sign:c.turn>0?-1:1,
-  pressure:[0,0],pending:0,log:[-.14,-.14],style,t:0,at:0,burst:0,last:-.14,taps:0,decision:-1,need:!c.id?(c.grips===0?0:1+(style===1?1:0)):2+(style===2?1:0),local};
+  pressure:[0,0],pending:0,log:[-.14,-.14],style,t:0,at:0,burst:0,last:-.14,taps:0,decision:-1,need:c===this.player?(c.grips===0?0:1+(style===1?1:0)):2+(style===2?1:0),local};
  for(const cat of [c,o]){
   cat.grip=true;cat.grips++;cat.move=cat.walk=cat.vx=cat.vz=cat.vy=cat.kx=cat.kz=cat.iframe=cat.wind=cat.attack=cat.lock=cat.slam=cat.stagger=0;
   cat.spin=false;cat.focus=-1;cat.via=null
@@ -589,14 +686,19 @@ function struggle(dt){
  for(let j=this.pairs.length-1;j>=0;j--){
   const h=this.pairs[j],a=this.cats[h.a],b=this.cats[h.b];h.t+=dt;
   const beats=rhythms[h.style];h.burst=max(0,h.burst-dt*7.2);
-  if(this.duel){
+  if(this.controls){
+   // Pressure is indexed by the two sides of this grapple, not by seat.
    for(let i=0;i<2;i++){
-    const ctrl=this.controls[i],c=this.cats[i];
+    const c=i?b:a,ctrl=this.controls[c.id];
+    if(!ctrl){
+     if(!a.bot||!b.bot)h.pressure[i]=max(h.pressure[i],min(2,Math.floor(h.t/.49)));
+     continue
+    }
     for(const q of ctrl.queue){
      if(q.action==='attack'&&h.t<1.229)h.pending|=1<<i;
      if(q.action==='jump'&&h.t<1.29)h.escape=true;
      if(q.action==='item'&&c.hand==='box'&&h.t<1.17){
-      h.pressure[i]+=4;c.hand=null;c.casts++;h.burst=1;
+      h.pressure[i]+=4;c.hand=null;c.casts++;c.used|=2;h.burst=1;
       this.emit('item',{c,kind:'box'})
      }
     }
@@ -623,7 +725,9 @@ function struggle(dt){
   }
   if(h.escape&&h.t>.28){this.release(h,true);continue}
   if(h.t>=1.229&&h.decision<0){
-   h.decision=this.duel?(h.pressure[h.a]>=h.pressure[h.b]?h.a:h.b):h.local?(h.taps>=h.need?0:h.a||h.b):(this.rand()<.59?h.a:h.b)
+   if(this.controls&&(!a.bot||!b.bot))h.decision=h.pressure[0]>=h.pressure[1]?h.a:h.b;
+   else if(!this.controls&&h.local)h.decision=h.taps>=h.need?this.player.id:a===this.player?h.b:h.a;
+   else h.decision=this.rand()<.59?h.a:h.b
   }
   pose(this,h);
   if(h.at<beats.length&&h.t>=beats[h.at]){
@@ -638,13 +742,13 @@ Object.defineProperty(Match.prototype,'pair',{get(){return this.pairs.find(h=>h.
 Object.assign(Paw,{wrestlePose:pose,wrestleLength:length,wrestleBeats:rhythms});
 })();
 
-/* Shared deterministic room simulation. Only direction, buttons and coat are
+/* Shared deterministic room simulation. Only aim, direction, buttons and appearance are
    accepted from a player. No client position, score or outcome is trusted.
    tools/build-room.cjs bundles this code and its exact game rules for the host. */
 (function(){
 'use strict';
-const {Match,STEP,wrestlePose,items,clamp}=Paw;
-const FIELDS='skin x y z face heading turn walk move vx vy vz score hits stolen casts jumps charge chain biggest combo air ground leap slam spin attack surge wind stagger ready iframe flare shield mint hand weaponCd refill bounce zone look grip grips pins bindCd traits'.split(' ');
+const {Match,STEP,items,clamp}=Paw;
+const FIELDS='skin x y z face heading turn walk move vx vy vz score hits stolen casts jumps charge chain biggest combo air ground leap slam spin attack surge wind stagger ready iframe flare shield mint hand weaponCd refill bounce zone look grip grips pins bindCd traits kx kz coyote aim aid lock loft mask airHits zones used'.split(' ');
 const flag=x=>typeof x==='number'?Math.round(x*1000)/1000:x;
 const packetRow=c=>FIELDS.map(k=>flag(c[k]));
 const rowToCat=(row,c)=>{for(let j=0;j<FIELDS.length;j++)c[FIELDS[j]]=row[j]};
@@ -660,29 +764,58 @@ function duel(emit,seat=0){
  g.yaw=seat?Math.PI-.43:-.43;g.pitch=.38;
  return g
 }
+function rumble(emit,seed){
+ const g=new Match({stage:0,seed,emit});g.started=true;g.shared=true;
+ return g
+}
+function available(w){
+ // A paused seat still owns its cat while reconnecting.
+ const cats=w.save.cats,other=cats[w.owners.find(id=>id!==null)];
+ let best=null;
+ for(const c of cats){
+  if(!c.bot||w.owners.includes(c.id)||!c.ground||c.grip||c.stagger||c.wind||c.slam||c.attack||c.lock)continue;
+  if(!other)return c;
+  if(!best||Paw.dist(c,other)<Paw.dist(best,other))best=c
+ }
+ return best
+}
 function validate(m){
- if(!m||typeof m!=='object'||!Array.isArray(m.v)||(m.v.length!==7&&m.v.length!==8)||!m.v.every(Number.isSafeInteger))return null;
- const [seq,x,z,yaw,boost,mask,coat,traits=0]=m.v;
+ if(!m||typeof m!=='object'||!Array.isArray(m.v)||(m.v.length<7||m.v.length>10)||!m.v.every(Number.isSafeInteger))return null;
+ const [seq,x,z,yaw,boost,mask,coat,traits=0,target=-1,aim=4000]=m.v;
  if(seq<0||seq>3000000||Math.abs(x)>100||Math.abs(z)>100||Math.abs(yaw)>3142||boost<0||boost>1||mask<0||mask>7||coat<0||coat>5||traits<0||traits>134)return null;
- return {v:[seq,x,z,yaw,boost,mask,coat,traits]}
+ if(target< -1||target>5||(aim!==4000&&Math.abs(aim)>3142))return null;
+ return {v:[seq,x,z,yaw,boost,mask,coat,traits,target,aim]}
 }
 function persist(g){
  return {seed:g.seed,cats:g.cats,balls:g.balls,pairs:g.pairs,ballId:g.ballId,
   elapsed:g.elapsed,tick:g.tick,stop:g.stop,over:g.over,time:g.time,
   p:g.pickups.map(q=>[q.type,q.cd,q.serial])}
 }
-function rebuild(saved,controls,emit){
- const g=duel(emit);
+function rebuild(w,emit){
+ const saved=w.save,g=w.drop?rumble(emit,saved.seed):duel(emit);
  if(saved){
   for(const k of ['seed','cats','balls','pairs','ballId','elapsed','tick','stop','over','time'])g[k]=saved[k];
   for(let i=0;i<g.pickups.length;i++){
    const v=saved.p[i],q=g.pickups[i];q.type=v[0];q.cd=v[1];q.serial=v[2]
   }
  }
- g.player=g.cats[0];g.controls=controls;return g
+ g.player=g.cats[0];g.controls=[];
+ for(let i=0;i<2;i++){
+  const cat=g.cats[w.owners[i]];
+  if(cat&&!cat.bot)g.controls[cat.id]=w.control[i]
+ }
+ return g
 }
 function record(w,k,d){
  if(k==='step'||k==='end'||k==='zone')return;
+ if(w.drop&&k==='hit'){
+  const victim=w.owners.indexOf(d.o.id);
+  if(victim>=0)w.personal[victim]=Math.max(0,w.personal[victim]-d.stolen)
+ }
+ if(w.drop&&(k==='hit'||k==='gain')){
+  const seat=w.owners.indexOf(d.c.id);
+  if(seat>=0&&!d.c.bot)w.personal[seat]+=d.n
+ }
  const row=[++w.serial,k,d.c?.id??-1,d.o?.id??-1,d.kind||'',+!!d.heavy,d.n||0,d.stolen||0,flag(d.dx||0),flag(d.dz||0),d.p?.id??-1,+!!d.thump,d.beat||0,+!!d.air];
  // A ball can disappear in the same step as a ricochet. Capture the contact
  // position rather than reconstructing the sound from the next snapshot.
@@ -693,22 +826,25 @@ function record(w,k,d){
 function advance(w,now){
  if(w.done||!Number.isFinite(now))return;
  w.now=Math.max(w.now,now);
- if(w.start==null||now<w.start||!w.joined[0]||!w.joined[1])return;
- const g=rebuild(w.save,w.control,(k,d)=>record(w,k,d));
- let span=clamp(now-w.last,0,300);w.last=now;
- w.carry+=span*.001;
+ if(w.start==null||now<w.start||!w.drop&&(!w.joined[0]||!w.joined[1]))return;
+ const g=rebuild(w,(k,d)=>record(w,k,d));
+ const span=clamp(now-w.last,0,300);w.last=now;
+ w.carry=Math.min(.3,w.carry+span*.001);
  for(let i=0;i<2;i++){
-  const a=w.control[i],c=g.cats[i];
-  if(!g.tick){c.skin=i&&a.coat===w.control[0].coat?(a.coat+1)%6:a.coat;c.traits=a.traits}
+  const a=w.control[i],c=g.cats[w.owners[i]];if(!c||c.bot)continue;
+  if(!w.drop&&!g.tick){c.skin=i&&a.coat===w.control[0].coat?(a.coat+1)%6:a.coat;c.traits=a.traits}
   if(now-a.stamp>378){a.move.x=0;a.move.z=0;a.mask=0}
   if(a.mask){
    for(const [bit,action] of [[1,'attack'],[2,'jump'],[4,'item']])if(a.mask&bit&&!a.queue.some(q=>q.action===action)){
-    a.queue.push({action,id:1-i,a:null,ttl:.207})
+    const tap=w.drop&&action==='attack';
+    a.queue.push({action,id:w.drop?(tap?a.target:-1):1-i,a:tap?a.aim:null,ttl:.207})
    }
    a.mask=0
   }
  }
- while(w.carry>=STEP&&!g.over){g.step();w.carry-=STEP}
+ // Bound catch-up work per sandbox invocation after a delayed update.
+ const steps=w.drop?8:27;
+ for(let i=0;i<steps&&w.carry>=STEP&&!g.over;i++){g.step();w.carry-=STEP}
  w.save=persist(g);w.done=g.over
 }
 function view(w,id){
@@ -720,18 +856,39 @@ function view(w,id){
  }
  return {room:1,you:id,tick:u.tick,left:flag(u.time),startsIn:start,done:w.done,c:u.cats.map(packetRow),
   p:delta,h:u.pairs.map(h=>({...h,t:flag(h.t),cx:flag(h.cx),cz:flag(h.cz)})),
-  b:u.balls.map(b=>[b.id,b.owner,flag(b.x),flag(b.y),flag(b.z),flag(b.vx),flag(b.vz)]),
-  events:w.events.map(row=>row.slice()),connected:w.joined[0]&&w.joined[1]}
+  b:u.balls.map(b=>[b.id,b.owner,flag(b.x),flag(b.y),flag(b.z),flag(b.vx),flag(b.vz),flag(b.vy),flag(b.life),b.bounces,flag(b.age)]),
+  events:w.events.map(row=>row.slice()),connected:w.drop||w.joined[0]&&w.joined[1],
+  ...(w.drop?{drop:true,cat:w.owners[id]??-1,inherited:id!==0||!!w.replaced,personal:w.personal[id]||0,
+   humans:w.owners.filter(i=>i!==null&&!u.cats[i].bot)}:{})}
 }
 const roomRef={
- seats:2,limit:()=>2,options:o=>o==null||typeof o==='object'?{}:null,
- create(_,now){
-  return {start:null,now,last:now,carry:0,serial:0,save:persist(duel(()=>{})),control:[freshControl(0),freshControl(1)],joined:[false,false],done:false,events:[],pausedAt:null}
+ seats:2,limit:()=>2,
+ options(o){
+  if(o!=null&&typeof o!=='object')return null;
+  // The default public queue is also the one advertised by the room pool.
+  return {drop:o?.op==='match'&&o.mode!=='duel',invite:o?.op==='join'}
  },
- accepts:w=>!w.done,canJoin:(w,seats)=>!w.done&&seats.length<2,
+ create(o,now){
+  const drop=!!o?.drop,g=drop?rumble(()=>{},now):duel(()=>{});
+  if(drop)g.cats[0].bot=true;
+  return {drop,start:drop?now:null,now,last:now,carry:0,serial:0,save:persist(g),
+   control:[freshControl(0),freshControl(1)],owners:[null,null],personal:[0,0],
+   joined:[false,false],done:false,events:[],pausedAt:null}
+ },
+ accepts(w,o){
+  if(w.done||!o?.invite&&!!o?.drop!==w.drop)return false;
+  return !w.drop||w.save.time>15&&!!available(w)
+ },
+ canJoin:(w,seats)=>!w.done&&seats.length<2&&(!w.drop||w.save.time>15&&!!available(w)),
  join(w,seats){
   const id=seats.includes(0)?1:0;
-  w.joined[id]=true;
+  if(w.drop){
+   const c=available(w);if(!c||w.save.time<=15||w.done)return -1;
+   w.owners[id]=c.id;w.joined[id]=true;c.bot=false;w.personal[id]=0;
+   w.control[id].move.yaw=Math.PI-c.face;
+   return id
+  }
+  w.joined[id]=true;w.owners[id]=id;
   if(w.joined[0]&&w.joined[1]){
    if(w.start==null)w.start=w.now+2550;
    if(w.pausedAt!==null){w.start+=Math.max(0,w.now-w.pausedAt);w.pausedAt=null}
@@ -739,13 +896,35 @@ const roomRef={
   }
   return id
  },
- leave(w,id){w.joined[id]=false;w.control[id]=freshControl(id);if(w.pausedAt==null&&w.start!=null)w.pausedAt=w.now},
- pause(w,id){if(w.control[id]){w.control[id].move.x=0;w.control[id].move.z=0;w.control[id].mask=0}},
+ leave(w,id){
+  if(!w.joined[id])return;
+  if(w.drop&&id===0)w.replaced=true;
+  this.pause(w,id);
+  w.joined[id]=false;w.control[id]=freshControl(id);w.owners[id]=null;
+  if(!w.drop&&w.pausedAt==null&&w.start!=null)w.pausedAt=w.now
+ },
+ pause(w,id){
+  if(!w.joined[id])return;
+  const a=w.control[id];a.move.x=0;a.move.z=0;a.mask=0;a.queue.length=0;
+  if(w.drop){
+   const c=w.save.cats[w.owners[id]];c.bot=true;c.think=0;c.via=null;c.focus=-1
+  }
+ },
  validate,
  apply(w,id,m){
   if(w.done||!w.joined[id]||!validate(m))return;
-  const [seq,x,z,yaw,boost,mask,coat,traits=0]=m.v,a=w.control[id];
+  const [seq,x,z,yaw,boost,mask,coat,traits=0,target=-1,aim=4000]=m.v,a=w.control[id];
   if(seq<=a.seq)return;
+  if(w.drop){
+   const cat=w.save.cats[w.owners[id]];cat.bot=false;
+   // Keep an inherited cat recognisable. Only the opener customises a fresh roof.
+   if(a.seq<0&&id===0&&!w.replaced&&cat.id===0&&w.save.tick<90&&!w.joined[1]){
+    const swap=w.save.cats.find(c=>c.skin===coat);
+    if(swap)swap.skin=cat.skin;
+    cat.skin=coat;cat.traits=traits
+   }
+   if(mask&1){a.target=target;a.aim=aim===4000?null:aim/1000}
+  }
   a.seq=seq;a.stamp=w.now;a.coat=coat;a.traits=traits;
   if(w.start==null||w.now<w.start)return;
   const len=Math.max(100,Math.hypot(x,z));
@@ -753,12 +932,12 @@ const roomRef={
  },
  advance,view,
  outcomes(w){
-  if(!w.done)return null;
+  if(!w.done||w.drop)return null;
   const [p,q]=w.save.cats;
   return p.score===q.score?['draw','draw']:p.score>q.score?['win','loss']:['loss','win']
  }
 };
-Object.assign(Paw,{roomRef,duel,rowToCat,roomFieldCount:FIELDS.length});
+Object.assign(Paw,{roomRef,duel,rumble,rowToCat,roomFieldCount:FIELDS.length});
 })();
 
 export const referee=Paw.roomRef;

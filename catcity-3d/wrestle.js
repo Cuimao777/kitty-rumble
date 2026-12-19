@@ -93,10 +93,10 @@ function link(c,o){
  const x=(c.x+o.x)*.5,z=(c.z+o.z)*.5,floor=m.height(x,z);
  if(abs(c.y-floor)>.05||!floorSpace(x,z,floor))return false;
  const d=dist(c,o);if(d<.39||d>1.237)return false;
- const local=!c.id||!o.id;
+ const local=c===this.player||o===this.player;
  const style=(c.grips+o.grips*2+c.id+(this.tick<90?0:Math.floor(this.rand()*3)))%3;
  const h={a:c.id,b:o.id,x,z,cx:x,cz:z,dir:angle(o.x-c.x,o.z-c.z),floor,distance:d,sign:c.turn>0?-1:1,
-  pressure:[0,0],pending:0,log:[-.14,-.14],style,t:0,at:0,burst:0,last:-.14,taps:0,decision:-1,need:!c.id?(c.grips===0?0:1+(style===1?1:0)):2+(style===2?1:0),local};
+  pressure:[0,0],pending:0,log:[-.14,-.14],style,t:0,at:0,burst:0,last:-.14,taps:0,decision:-1,need:c===this.player?(c.grips===0?0:1+(style===1?1:0)):2+(style===2?1:0),local};
  for(const cat of [c,o]){
   cat.grip=true;cat.grips++;cat.move=cat.walk=cat.vx=cat.vz=cat.vy=cat.kx=cat.kz=cat.iframe=cat.wind=cat.attack=cat.lock=cat.slam=cat.stagger=0;
   cat.spin=false;cat.focus=-1;cat.via=null
@@ -132,14 +132,19 @@ function struggle(dt){
  for(let j=this.pairs.length-1;j>=0;j--){
   const h=this.pairs[j],a=this.cats[h.a],b=this.cats[h.b];h.t+=dt;
   const beats=rhythms[h.style];h.burst=max(0,h.burst-dt*7.2);
-  if(this.duel){
+  if(this.controls){
+   // Pressure is indexed by the two sides of this grapple, not by seat.
    for(let i=0;i<2;i++){
-    const ctrl=this.controls[i],c=this.cats[i];
+    const c=i?b:a,ctrl=this.controls[c.id];
+    if(!ctrl){
+     if(!a.bot||!b.bot)h.pressure[i]=max(h.pressure[i],min(2,Math.floor(h.t/.49)));
+     continue
+    }
     for(const q of ctrl.queue){
      if(q.action==='attack'&&h.t<1.229)h.pending|=1<<i;
      if(q.action==='jump'&&h.t<1.29)h.escape=true;
      if(q.action==='item'&&c.hand==='box'&&h.t<1.17){
-      h.pressure[i]+=4;c.hand=null;c.casts++;h.burst=1;
+      h.pressure[i]+=4;c.hand=null;c.casts++;c.used|=2;h.burst=1;
       this.emit('item',{c,kind:'box'})
      }
     }
@@ -166,7 +171,9 @@ function struggle(dt){
   }
   if(h.escape&&h.t>.28){this.release(h,true);continue}
   if(h.t>=1.229&&h.decision<0){
-   h.decision=this.duel?(h.pressure[h.a]>=h.pressure[h.b]?h.a:h.b):h.local?(h.taps>=h.need?0:h.a||h.b):(this.rand()<.59?h.a:h.b)
+   if(this.controls&&(!a.bot||!b.bot))h.decision=h.pressure[0]>=h.pressure[1]?h.a:h.b;
+   else if(!this.controls&&h.local)h.decision=h.taps>=h.need?this.player.id:a===this.player?h.b:h.a;
+   else h.decision=this.rand()<.59?h.a:h.b
   }
   pose(this,h);
   if(h.at<beats.length&&h.t>=beats[h.at]){

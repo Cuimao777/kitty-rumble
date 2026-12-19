@@ -7,26 +7,35 @@ const {sin,cos,hypot,abs,max,min}=Math,STEP=1/90,walkRadius=.21;
 // Low barriers are jumpable, steep roof changes require a ramp.
 const NX=61,NZ=52,DX=.674;
 const point=(i,j)=>({x:(i-30)*DX,z:(j-25.5)*DX});
-const nav=[],queue=new Int16Array(NX*NZ),prev=new Int16Array(NX*NZ);
+const queue=new Int16Array(NX*NZ),prev=new Int16Array(NX*NZ);
 const index=(x,z)=>clamp(Math.round(x/DX+30),0,NX-1)+clamp(Math.round(z/DX+25.5),0,NZ-1)*NX;
-for(let j=0;j<NZ;j++)for(let i=0;i<NX;i++){
- const p=point(i,j);p.y=m.surface(p.x,p.z,.31);
- p.open=p.y<m.height(p.x,p.z)+.75;p.links=[];nav.push(p)
+const directions=[1,-1,NX,-NX,1+NX,1-NX,NX-1,-1-NX];
+function node(k){
+ const p=point(k%NX,Math.floor(k/NX));p.y=m.surface(p.x,p.z,.31);return p
 }
-for(let k=0;k<nav.length;k++){
- const p=nav[k];if(!p.open)continue;
- for(const offset of [1,-1,NX,-NX,1+NX,1-NX,NX-1,-1-NX]){
-  const q=nav[k+offset];if(!q?.open||abs(q.x-p.x)>1)continue;
-  if(q.y-p.y>.99||m.surface((p.x+q.x)*.5,(p.z+q.z)*.5,.29)-p.y>1.02)continue;
-  p.links.push(k+offset)
- }
+// One character per tile. Eight bits encode the walkable edges, 512 is a wall.
+// The sandbox build evaluates this once so starting a room needs no terrain scan.
+function navigation(){
+ const tiles=Array.from({length:NX*NZ},(_,k)=>node(k));
+ for(const p of tiles)p.open=p.y<m.height(p.x,p.z)+.75;
+ return tiles.map((p,k)=>{
+  if(!p.open)return String.fromCharCode(512);
+  let mask=0;
+  for(let j=0;j<directions.length;j++){
+   const q=tiles[k+directions[j]];if(!q?.open||abs(q.x-p.x)>1)continue;
+   if(q.y-p.y>.99||m.surface((p.x+q.x)*.5,(p.z+q.z)*.5,.29)-p.y>1.02)continue;
+   mask|=1<<j
+  }
+  return String.fromCharCode(256+mask)
+ }).join('')
 }
+const graph=navigation();
 function nearNode(p){
- const k=index(p.x,p.z);if(nav[k].open)return k;
+ const k=index(p.x,p.z);if(graph.charCodeAt(k)!==512)return k;
  let d=Infinity,a=k;
  for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
-  const b=k+i+j*NX,q=nav[b];if(!q?.open)continue;
-  const r=dist(p,q);if(r<d){a=b;d=r}
+  const b=k+i+j*NX;if(b<0||b>=graph.length||graph.charCodeAt(b)===512)continue;
+  const r=dist(p,node(b));if(r<d){a=b;d=r}
  }
  return a
 }
@@ -37,12 +46,15 @@ function path(a,b){
  while(r<w){
   const next=queue[r++];
   if(next===goal)break;
-  for(const k of nav[next].links)if(prev[k]<0){prev[k]=next;queue[w++]=k}
+  let mask=graph.charCodeAt(next)&255;
+  for(let j=0;mask;j++,mask>>=1)if(mask&1){
+   const k=next+directions[j];if(prev[k]<0){prev[k]=next;queue[w++]=k}
+  }
  }
  if(prev[goal]<0)return null;
  let k=goal,last=k;
  while(prev[k]!==start){last=k;k=prev[k]}
- const q=nav[last];return {x:q.x,z:q.z,y:q.y}
+ return node(last)
 }
 function cat(id,skin,where){
  const [x,z,face]=where;
@@ -107,16 +119,6 @@ class Match{
  get leaders(){return [...this.cats].sort((a,b)=>b.score-a.score||b.stolen-a.stolen||b.hits-a.hits||a.id-b.id)}
  get leader(){return this.cats.reduce((a,b)=>b.score>a.score?b:a)}
  get rank(){return this.leaders.indexOf(this.player)+1}
- takeControl(){
-  const wasPreview=this.demo,p=this.player;
-  this.demo=false;this.personal=0;this.queued.length=0;this.drive(0,0,this.yaw,false);
-  // Preserve the exact view and any ongoing grapple, but avoid losing fish to
-  // an offscreen opponent just as the host hands over the first tap.
-  if(wasPreview&&!p.grip){
-   p.iframe=max(p.iframe,1.12);p.ready=min(p.ready,.123);
-   p.stagger=min(p.stagger,.093)
-  }
- }
  drive(x,z,yaw=this.yaw,boost=false){
   const len=Math.max(1,hypot(x,z));
   this.input={x:x/len,z:z/len,yaw,boost};if(len>1||x||z)this.started=true
@@ -187,7 +189,7 @@ class Match{
  }
  points(c,n){
   c.score+=n;c.earned+=n;
-  if(!c.id&&!this.demo)this.personal+=n
+  if(c===this.player&&!this.demo)this.personal+=n
  }
  hit(c,o,dx,dz,kind,heavy){
   if(o.iframe)return false;
@@ -212,10 +214,10 @@ class Match{
   if(!heavy&&c.charge<3){c.charge++;if(c.charge===3)this.emit('full',{c})}
   const stolen=min(o.score,(heavy?3:1)+(boosted?1:0));
   o.score-=stolen;c.stolen+=stolen;
-  if(!o.id&&!this.demo)this.personal=max(0,this.personal-stolen);
+  if(o===this.player&&!this.demo)this.personal=max(0,this.personal-stolen);
   const n=stolen+1+(c.chain>=3?1:0);
   this.points(c,n);
-  if(!c.id||!o.id)this.stop=max(this.stop,heavy?.084:.055);
+  if(!c.bot||!o.bot)this.stop=max(this.stop,heavy?.084:.055);
   this.emit('hit',{c,o,dx,dz,n,stolen,heavy,kind});return true
  }
  radial(c,r,kind,full=false){
@@ -273,8 +275,8 @@ class Match{
     if(q===c||q.grip)continue;
     let cost=dist(c,q)*(.93+this.rand()*.15)+(q.shield?2.13:0)+(q.iframe?1.15:0)-min(2.2,q.score*.085);
     if(c.style===1)cost*=.82;
-    if(!q.id&&c.id===1)cost*=.69;
-    if(!q.id&&this.cats.filter(o=>o!==c&&o.id&&o.focus===0&&dist(o,q)<4).length>=2)cost+=4.1;
+    if(!q.bot&&c.id===1)cost*=.69;
+    if(!q.bot&&this.cats.filter(o=>o!==c&&o.bot&&o.focus===q.id&&dist(o,q)<4).length>=2)cost+=4.1;
     if(q.id===c.focus)cost-=.63;
     if(cost<best){best=cost;focus=q.id}
    }
@@ -337,7 +339,7 @@ class Match{
    if(c.wind>.14)c.face=angle(o.x-c.x,o.z-c.z);
    if(!c.wind)this.attack(c,c.face,c.aid)
   }
-  const drive=this.duel?this.controls[c.id].move:this.input;
+  const drive=this.controls?.[c.id]?.move||this.input;
   const [x,z,boost]=c.bot?this.think(c,dt):[drive.x,drive.z,drive.boost];
   const dir=hypot(x,z),pace=(c.bot?(c.style===2?3.27:3.05):4.36)*(boost?1.4:1)*(c.mint?1.4:1);
   if(!c.lock&&!c.stagger&&!c.wind){
@@ -383,8 +385,13 @@ class Match{
   if(this.stop>0){this.stop=max(0,this.stop-dt);return}
   this.elapsed+=dt;this.time=max(0,this.duration-this.elapsed);this.tick++;
   if(this.pairs.length)this.struggle(dt);
-  for(let j=0;j<(this.duel?2:1);j++){
-   const k=this.duel?(j+(this.tick%2))%2:0,p=this.cats[k],queue=this.duel?this.controls[k].queue:this.queued,input=this.duel?this.controls[k].move:this.input;
+  // Controllers belong to cats, even when a newcomer takes a different cat
+  // from the previous occupant of the same network seat.
+  const count=this.controls?this.cats.length:1;
+  for(let j=0;j<count;j++){
+   const p=this.controls?this.cats[(j+this.tick)%count]:this.player;
+   if(p.bot)continue;
+   const ctrl=this.controls?.[p.id],queue=ctrl?ctrl.queue:this.queued,input=ctrl?ctrl.move:this.input;
    for(let i=0;i<queue.length;i++){
    const q=queue[i],a=q.a??(input.x||input.z?angle(input.x,input.z):Math.PI-input.yaw);
    const took=q.action==='jump'?this.jump(p):q.action==='item'?this.use(p,a,q.id):this.attack(p,a,q.id);
@@ -418,7 +425,7 @@ class Match{
  }
  pack(){
   const {seed,stage,elapsed,personal,tick,ballId,cats,yaw,pitch,zoom,started}=this;
-  return {v:3,stop:this.stop,pairs:this.pairs,seed,stage,elapsed,personal,tick,ballId,yaw,pitch,zoom,started,cats:cats.map(c=>({...c,via:c.via?{x:c.via.x,y:c.via.y,z:c.via.z,direct:!!c.via.direct}:null})),balls:this.balls.map(b=>({...b,trail:[]})),drops:this.pickups.map(p=>[p.cd,p.type,p.serial])}
+  return {v:3,player:this.player.id,shared:!!this.shared,inherited:!!this.inherited,stop:this.stop,pairs:this.pairs,seed,stage,elapsed,personal,tick,ballId,yaw,pitch,zoom,started,cats:cats.map(c=>({...c,via:c.via?{x:c.via.x,y:c.via.y,z:c.via.z,direct:!!c.via.direct}:null})),balls:this.balls.map(b=>({...b,trail:[]})),drops:this.pickups.map(p=>[p.cd,p.type,p.serial])}
  }
  static resume(save,emit){
   if(!save||save.v!==3||!durations[save.stage]||save.elapsed<0||!(save.elapsed<durations[save.stage])||save.cats?.length!==6||save.drops?.length!==m.pickups.length)return null;
@@ -428,6 +435,8 @@ class Match{
    if(c.id!==i||c.skin<0||c.skin>5||!Number.isFinite(c.x+c.y+c.z+c.score)||abs(c.x)>m.W||abs(c.z)>m.D)return null;
    Object.assign(g.cats[i],c)
   }
+  g.player=g.cats[save.player??0];if(!g.player||g.player.bot)return null;
+  g.shared=!!save.shared;g.inherited=!!save.inherited;
   for(let i=0;i<g.pickups.length;i++){
    const [cd,k,serial]=save.drops[i];Object.assign(g.pickups[i],{cd,type:k,serial})
   }

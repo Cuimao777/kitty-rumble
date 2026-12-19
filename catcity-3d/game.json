@@ -30,7 +30,7 @@
   "poster": "#c3825c",
   "mark": "🐾",
   "ai": true,
-  "takeover": "continue",
+  "takeover": "fresh",
   "demo": {
     "maxMs": 16500,
     "maxLevel": 1,
@@ -43,6 +43,7 @@
     "matchmaking": true
   },
   "tokenExceptions": [
-    { "model": "GPT-6.3 Astra", "version": "gyro-duels", "reason": "no-counter" }
+    { "model": "GPT-6.3 Astra", "version": "gyro-duels", "reason": "no-counter" },
+    { "model": "GPT-6.3 Astra", "version": "drop-in-rumble", "reason": "no-counter" }
   ]
 }

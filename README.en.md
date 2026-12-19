@@ -30,7 +30,7 @@ Follow the mint dot on the left hind paw. As it settles, the orange left forepaw
 
 The tuxedo cat in front of you has three fish. Tap to pounce, then keep swiping to wrestle them away. Or sprint past your rival, take the wooden ramp and grab the crowned fish by the water tanks. If anyone follows, bounce a ball of yarn off the wall.
 
-**Kitty Rumble** is a third-person 3D brawler for the browser. Take on five computer-controlled cats in solo play or duel another player. You can orbit and zoom the camera with a mouse or touchscreen.
+**Kitty Rumble** is a third-person 3D brawler for the browser. Start with five computer-controlled rivals. Another player can take over one of them while you play. You can orbit and zoom the camera with a mouse or touchscreen.
 
 ## Play a round
 
@@ -39,11 +39,14 @@ The tuxedo cat in front of you has three fish. Tap to pounce, then keep swiping 
 <td width="144" align="center"><a href="https://play.taptap.com/p/xzq4v2-mao-mi-da-zuo-zhan"><img width="123" src="docs/images/taptap.png" alt="Scan to open Kitty Rumble on TapTap Play"></a><br><a href="docs/images/taptap.svg">Enlarge QR</a></td>
 <td>
 <strong>Phone or desktop</strong>　<a href="https://play.taptap.com/p/xzq4v2-mao-mi-da-zuo-zhan">Open the game</a> and tap a rival or press <kbd>J</kbd>. Your first interaction enables sound.<br><br>
+<strong>Rumble</strong>　On TapTap Play hosts with online matchmaking, play immediately. The blue dot marks another player. When they leave, a bot keeps the same position, fish and item. The clock keeps running. No new players join in the last 15 seconds.<br><br>
 <strong>Multiplayer</strong>　Open the pause menu in TapTap Play and select <strong>Multiplayer</strong>. Choose <strong>Quick match</strong> to find a rival, or create a room and give a friend the full code. Each cat starts with three fish. You have 60 seconds.<br><br>
 <strong>Play offline</strong>　Download the <a href="https://github.com/Cuimao777/kitty-rumble/releases/download/v1.0.0/kitty-rumble-en.html">standalone HTML</a> and open it in a recent Chrome or Edge. Solo matches, customization, sparring and replay work offline.
 </td>
 </tr>
 </table>
+
+**Play solo.** Use the host’s **Leave** button or choose **Go solo and pause** in the game menu. Keep your cat and the current round. Automatic matching stays off until you re-enable **Auto-match next Rumble** in the pause menu. Other modes, offline builds and resumed saves stay local.
 
 **Nearby play.** If both devices offer **Nearby** under **Multiplayer**, select it on both. Create a room on one device and enter its nine-digit code on the other. Duels keep running with the menu open. Leave to resume your solo match.
 

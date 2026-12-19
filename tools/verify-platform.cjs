@@ -86,3 +86,37 @@ for(const nearby of [true,false]){
  for(const c of [a,b]){assert.equal(c.log.at(-1),'finish');c.room.close()}
 }
 console.log('Gyro, server authority, nearby and preview duels OK');
+
+// The client renders an arbitrary cat and continues the same round offline.
+{
+ const a=client(),opts=roomRef.options({op:'match'}),w=roomRef.create(opts,now);
+ a.room.open('match',undefined,false,true);a.status({state:'ready'});
+ roomRef.join(w,[]);w.save.cats[1].stagger=.25;
+ roomRef.join(w,[0]);const cat=w.owners[1];assert(cat>1);
+ const frame=()=>a.frame(roomRef.view(w,1),{seat:1});
+ frame();assert.equal(a.room.game.player.id,cat);assert.equal(a.room.game.rival,0);
+ const g=a.room.game;
+ a.room.push('attack',0,.1);const input=a.room.command();
+ assert.equal(input.v[8],0);assert.equal(input.v[9],100);
+ roomRef.apply(w,1,input);roomRef.advance(w,now+=100);frame();
+ assert.equal(g.cats.length,6);
+ roomRef.leave(w,0);frame();assert.equal(g.rival,null);assert.equal(a.room.game,g);
+ const tick=g.tick,score=g.player.score;
+ a.status({state:'closed',code:'left'});assert.equal(a.log.at(-1),'left');
+ a.room.continueSolo();assert.equal(g.player.id,cat);assert.equal(g.player.score,score);
+ assert.equal(g.cats.filter(c=>c.bot).length,5);
+ const copy=ctx.Paw.Match.resume(JSON.parse(JSON.stringify(g.pack())),()=>{});
+ assert.equal(copy.player.id,cat);assert(copy.inherited);assert.equal(copy.tick,tick);
+ copy.drive(1,0,0);copy.press('jump');
+ for(let i=0;i<90;i++)copy.step();
+ assert(copy.tick>tick&&copy.cats.every(c=>Number.isFinite(c.x+c.z+c.score)));
+ assert(copy.player.jumps>0);assert.equal(copy.cats[0].jumps,0)
+}
+{
+ const a=client();a.room.open('match',undefined,false,true);
+ a.status({state:'waiting',local:true});
+ assert(a.room.closed&&!a.room.game&&!a.room.clock);
+ const b=client();b.room.open('match',undefined,false,true);
+ now+=4100;b.room.tick();assert(b.room.closed&&!b.room.game)
+}
+console.log('Drop-in client, late cat, solo continuation and unavailable host OK');

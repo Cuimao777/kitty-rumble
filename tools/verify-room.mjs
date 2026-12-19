@@ -42,3 +42,62 @@ const run=(winner,escape=false)=>{
 }
 run(0);run(1);run(1,true);
 console.log('Matching local and server views:',packets);
+
+// The same public room must survive a guest, a dropped connection, a
+// replacement for its opener and the final period with matchmaking closed.
+{
+ const open=r.options({op:'match'}),quick=r.options({op:'match',mode:'duel'});
+ let now=1700,peak=0;
+ const w=r.create(open,now),local=preview.create(open,now);
+ const both=(method,...args)=>{
+  const a=r[method](w,...args),b=preview[method](local,...args);
+  assert.equal(a,b);return a
+ };
+ const roof=()=>{const {tick,left,c,p,h,b}=r.view(w,0);return {tick,left,c,p,h,b}};
+ function play(count){
+  for(let i=0;i<count&&!w.done;i++){
+   now+=50;
+   for(const id of [0,1])if(w.joined[id]){
+    const m=r.validate({v:[now,0,id?45:-45,0,0,i%9===0?1:i%29===0?4:0,id,0,-1,4000]});
+    both('apply',id,m)
+   }
+   both('advance',now);
+   const view=JSON.stringify(r.view(w,0));
+   assert.equal(view,JSON.stringify(preview.view(local,0)),'Navigation or combat diverged at '+now);
+   peak=Math.max(peak,Buffer.byteLength(view))
+  }
+ }
+ assert(!r.accepts(r.create(quick,now),open));assert(!r.accepts(w,quick));
+ assert.equal(r.validate({v:[2,0,0,0,0,1,0,0,6]}),null);
+ assert.equal(both('join',[]),0);play(420);
+ assert.equal(r.view(w,0).startsIn,0);assert.equal(w.save.cats.filter(c=>c.bot).length,5);
+ assert(w.save.elapsed>18&&w.save.cats.some(c=>c.score>3));
+ const prior=roof();assert(both('accepts',open));assert.equal(both('join',[0]),1);
+ assert.deepEqual(roof(),prior);
+ const guest=w.owners[1];assert(guest>0);assert.equal(r.view(w,1).personal,0);
+ assert.equal(w.save.cats.filter(c=>c.bot).length,4);
+ play(50);const seq=w.control[1].seq;
+ both('pause',1);assert(w.save.cats[guest].bot);
+ both('apply',1,{v:[seq,0,0,0,0,0,0]});assert(w.save.cats[guest].bot);
+ play(50);assert(!w.save.cats[guest].bot);assert.equal(w.owners[1],guest);
+ const before=roof();both('leave',0);assert.deepEqual(roof(),before);
+ assert.equal(w.save.cats.filter(c=>c.bot).length,5);play(32);
+ assert(w.save.tick>before.tick);assert.equal(both('join',[1]),0);
+ assert.notEqual(w.owners[0],guest);assert(r.view(w,0).inherited);
+ assert.equal(r.view(w,0).personal,0);assert.equal(r.view(w,1).cat,guest);
+ play(32);both('leave',1);while(w.save.time>15)play(1);
+ assert(!both('accepts',open));assert(!r.accepts(w,r.options({op:'join'})));
+ play(500);assert(w.done&&w.save.time===0&&peak<8192);
+ console.log('Full drop-in match, replacement, idle seat and cutoff OK', {peak})
+}
+// Only a grounded, unoccupied cat can be taken, including when a seat is
+// reserved for a player who has lost the connection.
+{
+ const o=r.options({op:'match'}),w=r.create(o,1);r.join(w,[]);r.pause(w,0);
+ const c=w.save.cats;
+ c[1].grip=true;c[2].stagger=.3;c[3].ground=false;c[4].wind=.1;c[5].slam=.2;
+ assert(!r.accepts(w,o));
+ c[4].wind=0;assert(r.accepts(w,o));assert.equal(r.join(w,[0]),1);assert.equal(w.owners[1],4);
+ const p=c[4];r.apply(w,1,{v:[1,100,0,0,0,2,0]});r.advance(w,51);
+ assert.equal(p.jumps,1);assert.equal(c[0].jumps,0)
+}

@@ -51,12 +51,14 @@ The [main loop](../catcity-3d/main.js) accumulates elapsed time and advances the
 
 [`world.js`](../catcity-3d/world.js) defines five roofs, nine ramps, obstacles and pickup locations. [`mesh.js`](../catcity-3d/mesh.js) uses the same map as the collision, line-of-sight and navigation code.
 
-An early referee timed out on startup while preparing navigation and collision data. Both seats belong to humans, so the [room builder](../tools/build-room.cjs) drops bot navigation and solo saves, precomputes a 22 × 19 grid of obstacle indices and preserves the original lookup order. The resulting [`dev/referee.mjs`](../catcity-3d/dev/referee.mjs) is 38,490 bytes in this release. Edit the source modules and run `npm run build` after changing rules.
+The [room builder](../tools/build-room.cjs) precomputes a 22 × 19 obstacle grid and a 61 × 52 navigation graph so rooms start quickly and bots follow the same routes. Edit the source modules and run `npm run build` to regenerate the [referee](../catcity-3d/dev/referee.mjs).
 
-- The [client](../catcity-3d/rooms.js) sends an increasing sequence number, movement, yaw, boost, buttons and appearance. A room code is only needed to join.
+The demo runs locally. A `fresh` takeover starts a playable round or restores an existing save locally. Only a new foreground Rumble auto-matches. The default public queue hosts six cats and up to two players. Quick duels use a separate `duel` queue. The opener starts immediately. A newcomer takes a nearby grounded bot out of combat. Inherited fish are excluded from personal records. During a short disconnect a bot plays while the seat stays reserved. Leaving releases the seat. New arrivals stop in the last 15 seconds.
+
+- The [client](../catcity-3d/rooms.js) sends an increasing sequence number, movement, yaw, aim, boost, buttons and appearance. A room code is only needed to join.
 - The [referee](../catcity-3d/room-core.js) validates integer ranges, ignores stale sequences and resolves movement, items, clinches and scores at a fixed step. After 378 ms without fresh input it clears movement and the pending button mask.
 - The host is configured to send 20 updates per second. Ordinary motion is smoothed between views. During a clinch, the client advances one shared pose clock up to 57 ms beyond the newest state so the paws stay aligned. Serial numbers deduplicate sound and effect events.
-- TapTap Play runs the referee for online private rooms and quick matches. Nearby play relays controls and views through the SDK's `nearby` channel with the room creator running the same rules. Local preview also relays frames between windows. For a local quick match the two windows elect one to run the referee. Static and offline builds support solo play.
+- TapTap Play runs the referee for drop-in Rumbles, private rooms and quick matches. Nearby play relays controls and views through the SDK's `nearby` channel with the room creator running the same rules. Local preview also relays frames between windows. For a local quick match the two windows elect one to run the referee. Static and offline builds support solo play.
 - The [gyro camera](../catcity-3d/gyro.js) integrates screen-aligned angular rates using the host's sample timestamps. Raw samples stay on the device. Menus, backgrounding and demo handback stop the subscription.
 
 ## Making room for a hit in the mix
@@ -84,7 +86,7 @@ python tools/archive.py
 ```
 
 - [Game tests](../tools/verify-game.cjs) cover 1,332 paired poses, 36 ramp poses, 810 appearances and restoring a save mid-clinch. The [strategy simulation](../tools/balance.cjs) measures scores and position anomalies across five scripted policies. Human playtesting is still needed for balance.
-- [Referee tests](../tools/verify-room.mjs) play three fixtures through both the original rules and the smaller bundle. They exercise pressure from either seat and an escape. All 8,202 serialized views matched, including audio events.
+- [Referee tests](../tools/verify-room.mjs) compare the original rules with the generated bundle frame by frame. They cover pressure from both seats, an escape, a full Rumble, late join, reconnect, replacing the opener and the final cutoff.
 - The [offline builder](../tools/pack.cjs) inlines scripts, CSS, meshes, textures, audio and both locale tables. The [viewer builder](../tools/build-gait.cjs) embeds just the assets needed for the rig and scene. The [packager](../tools/archive.py) uses an explicit file list and checks every ZIP member against its input. `dist/SHA256SUMS` covers the project ZIP, three HTML files and any clip or animation pack already in the output folder.
 - Saves use the browser or TapTap host, with the existing `city.paws.3` key and version 3 match format. If fields or pickup counts change, add migration and restore coverage for [`Match.resume`](../catcity-3d/fight.js).
 

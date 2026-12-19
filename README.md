@@ -30,7 +30,7 @@
 
 眼前的奶牛猫带着三条鱼干。点它飞扑，抱住后连按出爪，把鱼抢过来。也可以从它身边冲上木坡，先拿水塔下的皇冠金鱼。追兵跟上来时，回头扔一颗会弹墙的毛线弹。
 
-**《猫咪大作战》** 是一款第三人称 3D 网页对战游戏。单人局对阵五只电脑猫，双人局和另一名玩家单挑。键鼠和触屏都可以自由转动镜头。
+**《猫咪大作战》** 是一款第三人称 3D 网页对战游戏。平时和五只电脑猫抢鱼，另一位玩家随时可能接手其中一只，和你同场 PK。键鼠和触屏都可以自由转动镜头。
 
 ## 第一局
 
@@ -39,11 +39,14 @@
 <td width="144" align="center"><a href="https://play.taptap.com/p/xzq4v2-mao-mi-da-zuo-zhan"><img width="123" src="docs/images/taptap.png" alt="扫码打开 TapTap Play 上的猫咪大作战"></a><br><a href="docs/images/taptap.svg">放大二维码</a></td>
 <td>
 <strong>手机或电脑</strong>　<a href="https://play.taptap.com/p/xzq4v2-mao-mi-da-zuo-zhan">打开游戏</a>，点击对手或按 <kbd>J</kbd>。第一次操作会解锁声音。<br><br>
+<strong>天台争夺</strong>　在支持公网联机的 TapTap Play 上，直接开玩就能匹配，无需等人。蓝点标出另一位玩家。有人离开时电脑接手，位置、鱼干、道具和倒计时都保留。最后 15 秒不再补位。<br><br>
 <strong>双人对战</strong>　在 TapTap Play 暂停菜单里选「双人对战」。点「随机匹配」找对手，或创建好友房，让朋友输入完整房间码。双方各带 3 条鱼干，限时 60 秒。<br><br>
 <strong>离线玩</strong>　下载 <a href="https://github.com/Cuimao777/kitty-rumble/releases/download/v1.0.0/kitty-rumble.html">单文件 HTML</a>，用新版 Chrome 或 Edge 打开。单人赛、捏猫、陪练和回看均可断网使用。
 </td>
 </tr>
 </table>
+
+**只想单机玩**　点平台的「离开」，或在游戏菜单里选「切回单机并暂停」。你可以用同一只猫继续，之后也不会自动联机，直到在暂停菜单里重新开启「下局大乱斗自动联机」。其他赛制、离线版和恢复的存档都留在单机。
 
 **附近联机**　支持的设备会在「双人对战」里显示「附近联机」。两人都选它，一人建房，另一人输入 9 位房间码。双人对局中打开菜单不会暂停比赛，退出后可继续原来的单人局。
 
@@ -107,7 +110,7 @@ npm start
 
 - **让同一次扑击在不同设备上结果一致。** [战斗逻辑](catcity-3d/fight.js)以 90 Hz 的固定步长运行。单人、陪练和双人裁判共用判定规则，画面以设备能达到的帧率绘制。
 - **两只猫共用一条动作时间线。** [扭打逻辑](catcity-3d/wrestle.js)记录抱肩、侧倒、蹬击、反压和分离。[骨骼系统](catcity-3d/cats.js)根据对手的姿势修正爪子落点。回看时重建这一次交锋，玩家可以重新选镜头。
-- **双人房只接收操作和外观。** [房间裁判](catcity-3d/room-core.js)计算位置、命中和得分。客户端按平台配置接收 20 Hz 状态更新，在两次更新之间平滑显示移动。
+- **联机裁判只接收操作和外观。** [房间裁判](catcity-3d/room-core.js)计算位置、命中和得分。客户端按平台配置接收 20 Hz 状态更新，在两次更新之间平滑显示移动。
 
 [阅读完整工程设计](docs/ENGINEERING.zh-CN.md) · [浏览游戏源码](catcity-3d) · [查看发行文件和校验值](https://github.com/Cuimao777/kitty-rumble/releases/tag/v1.0.0)
 
