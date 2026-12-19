@@ -108,6 +108,20 @@ const ctx={performance:{now:()=>now},setInterval:()=>1,clearInterval(){}};
 ctx.window=ctx;
 vm.runInNewContext(source+'\n'+fs.readFileSync(new URL('../catcity-3d/rooms.js',import.meta.url),'utf8'),ctx);
 const {FriendRoom,roomRef}=ctx.Paw;
+// Check the spatial lookup against a full map scan, including cell edges.
+{
+ const {map}=ctx.Paw;
+ for(const p of map.pickups)for(const dx of [-.68,0,.68])for(const dz of [-.68,0,.68]){
+  const sites=map.nearPickups(p.x+dx,p.z+dz);
+  assert(sites.includes(p));
+  assert(sites.every((q,i)=>!i||q.id>sites[i-1].id))
+ }
+ for(let x=-21;x<=21;x+=.5)for(let z=-18;z<=18;z+=.5){
+  let top=map.decks[map.zone(x,z)].y;
+  for(const ramp of map.ramps)if(map.contains(ramp,x,z,.173))top=Math.max(top,map.rampTop(ramp,x,z));
+  assert.equal(map.height(x,z,.173),top)
+ }
+}
 function client(){
  let opts;
  const log=[],sent=[];

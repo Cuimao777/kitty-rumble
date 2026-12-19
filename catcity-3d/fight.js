@@ -253,7 +253,8 @@ class Match{
   }
  }
  acquire(c){
-  for(const p of this.pickups){
+  for(const site of m.nearPickups(c.x,c.z)){
+   const p=this.pickups[site.id];
    if(p.cd||abs(p.x-c.x)>.68||abs(p.z-c.z)>.68||abs(p.y-c.y)>.81)continue;
    if(p.value){
     if(dist(c,p)>.542)continue;

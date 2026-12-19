@@ -41,9 +41,21 @@ const zone=(x,z)=>z<=-7?3:z>=9?4:x<=-9?1:x>=9?2:0;
 // Use the same sloping plane for walking, shadows, visibility and the camera.
 const plane=(o,x,z)=>.5*(o.low+o.high)+(x-o.x)*o.gx+(z-o.z)*o.gz;
 const rampTop=(o,x,z)=>clamp(plane(o,x,z),o.low,o.high);
+const cell=(x,z)=>clamp(Math.floor((x+22)/2),0,21)+22*clamp(Math.floor((z+19)/2),0,18);
+// Index static geometry and pickup sites once. Each bucket keeps map order
+// so the six-cat referee can skip distant objects without changing contacts.
+function buckets(list,pad){
+ const table=Array.from({length:22*19},()=>[]);
+ for(const o of list){
+  const lo=cell((o.l??o.x)-pad,(o.b??o.z)-pad),hi=cell((o.r??o.x)+pad,(o.t??o.z)+pad);
+  for(let j=lo-lo%22;j<=hi-hi%22;j+=22)for(let i=lo%22;i<=hi%22;i++)table[j+i].push(o)
+ }
+ return table
+}
+const rampCells=buckets(ramps,.56);
 function height(x,z,margin=0){
  let y=decks[zone(x,z)].y;
- for(const o of ramps)if(contains(o,x,z,margin))y=Math.max(y,rampTop(o,x,z));
+ for(const o of margin<=.56?rampCells[cell(x,z)]:ramps)if(contains(o,x,z,margin))y=Math.max(y,rampTop(o,x,z));
  return y
 }
 const flat=[0,0];
@@ -104,7 +116,6 @@ prop('vent',-.84,11.09,2.42,1.65,.69);prop('crate',1.04,11.52,.91,.91,.86);
 prop('hut',.16,16.8,3.52,2.4,2.99,2);
 prop('tree',-19.31,16.75,1.49,1.49,.89);prop('tree',19.31,16.75,1.49,1.49,.89);
 // Spatial buckets keep the narrow phase independent from the map's total prop count.
-const cell=(x,z)=>clamp(Math.floor((x+22)/2),0,21)+22*clamp(Math.floor((z+19)/2),0,18);
 const cells=[[43],[43],[43],[],[],[],[],[],[],[41],[41],[41],[41],[],[],[],[],[],[],[46],[46],[46],[43],[43],[43],[],[49,50],[49,50],[],[],[],[41,42],[41,42],[41,42],[41],[],[],[],[51,52],[51,52],[],[46],[46],[46],[43,44],[43,44],[43,44],[],[49,50],[49,50],[37],[37],[37],[41,42],[41,42],[41,42],[41],[38],[38],[38],[51,52],[51,52],[],[46,47],[46,47],[46,47],[44],[44],[44],[],[],[],[37],[37],[37,39],[39],[],[],[40],[38,40],[38],[38],[],[],[],[47],[47],[47],[],[],[],[45],[45],[45],[37,45],[37],[37,39],[39],[],[],[40],[38,40],[38],[38,48],[48],[48],[48],[],[],[],[26],[26],[],[45],[45],[45],[45],[14],[14],[14],[],[],[15],[15],[15],[48],[48],[48],[48],[],[],[],[17,26],[17,26],[17],[],[16],[16],[16],[14],[14],[14],[],[],[15],[15],[15],[28],[28],[28],[28],[],[],[],[17,26],[17,26],[17],[],[16],[16],[16],[],[4],[4],[4],[],[5],[5],[],[28],[28],[28],[28,31],[31],[31],[31],[],[],[],[],[],[],[7],[7],[4,7],[4],[4],[],[5,6],[5,6,9],[9],[9,36],[36],[],[31],[31],[31],[31],[19],[19],[19,22],[22],[18,22],[18],[7,18],[7],[7],[],[],[],[6],[6,9],[9],[9,36],[36],[34],[32,33,34],[32,33],[35],[35],[19,27],[19,27],[19,22],[22],[18,22],[18],[7,18],[7,8],[0,7,8],[0,1],[1],[2],[2,3],[2,3,9,10],[9,10],[9],[],[34],[32,33,34],[32,33],[35],[35],[21,27],[21,27],[21],[],[20],[20],[20],[8],[0,8],[0,1],[1],[2],[2,3],[2,3,9,10],[9,10],[9],[],[],[],[29],[29,35],[29,35],[21],[21],[21,23],[23,24],[20,23,24],[20],[20],[],[],[],[],[],[],[],[12],[12,30],[30],[30],[30],[29],[29],[29],[25],[25],[23],[23,24],[23,24],[],[11],[11],[11],[],[],[],[],[13],[12,13],[12,30],[30],[30],[30],[29],[29],[29],[25,55],[25,55],[55],[55],[],[],[58],[58],[58],[65],[65],[65,66],[66],[13,61],[13,61],[61],[],[],[64],[64],[64],[],[55],[53,55],[53,55],[53,55],[53],[],[56,58],[56,58],[56,58],[65],[65],[65,66],[66],[59,61],[59,61],[59,61],[],[62],[62,64],[62,64],[62,64],[],[],[53],[53],[53],[53],[],[56],[56],[56],[],[],[],[],[59],[59],[59],[],[62],[62],[62],[62],[],[68],[68],[],[54],[54],[54],[],[57],[57],[57,67],[67],[67],[67],[60],[60],[],[63],[63],[63],[],[69],[69],[68],[68],[],[54],[54],[54],[],[57],[57],[57,67],[67],[67],[67],[60],[60],[],[63],[63],[63],[],[69],[69]].map(row=>row.map(i=>props[i]));
 const nearby=(x,z)=>cells[cell(x,z)];
 function surface(x,z,r=.06){
@@ -114,9 +125,11 @@ function surface(x,z,r=.06){
 }
 // Slab intersection. The same function prevents hits and cameras passing through walls.
 function obstruction(x,y,z,dx,dy,dz,r=0){
+ // Reject against the full ray once. The slab test still clips to the nearest hit.
+ const floor=Math.min(y,y+dy),left=Math.min(x,x+dx),right=Math.max(x,x+dx),back=Math.min(z,z+dz),front=Math.max(z,z+dz);
  let stop=1;
  for(const o of blocks){
-  if(o.y+r<Math.min(y,y+dy*stop)||Math.min(x,x+dx*stop)>o.r+r||Math.max(x,x+dx*stop)<o.l-r||Math.min(z,z+dz*stop)>o.t+r||Math.max(z,z+dz*stop)<o.b-r)continue;
+  if(o.y+r<floor||left>o.r+r||right<o.l-r||back>o.t+r||front<o.b-r)continue;
   let near=0,far=stop;
   if(Math.abs(dx)>1e-7){const t1=(o.l-r-x)/dx,t2=(o.r+r-x)/dx;near=Math.max(near,Math.min(t1,t2));far=Math.min(far,Math.max(t1,t2))}
   if(Math.abs(dz)>1e-7){const t1=(o.b-r-z)/dz,t2=(o.t+r-z)/dz;near=Math.max(near,Math.min(t1,t2));far=Math.min(far,Math.max(t1,t2))}
@@ -143,7 +156,9 @@ for(const [x,z] of [[-.95,1.58],[-.68,.13],[-.28,-1.31],[.13,-2.68],[.16,-4.1],[
 for(const [x,z] of [[.15,-9.61],[-18.81,-2.48],[18.83,-1.9],[-9.03,12.21],[9.1,12.2],[-14.32,-15.91],[14.24,-15.95]])add(x,z,'gold',4);
 for(const [x,z,k] of [[1.87,1.22,3],[-2.3,-.88,2],[.92,7.62,1],[-4.53,-3.24,0],[-11.49,2.06,1],[-15.07,-2.81,2],[11.14,2.4,0],[16.13,-3.6,3],[-6.89,-8.77,1],[7.18,-8.82,2],[.21,-12.45,0],[12.14,-12.17,3],[-12.29,-11.55,3],[-3.14,13.59,3],[3.39,13.8,1],[-17.87,14.91,0],[17.89,15.08,2]])add(x,z,items[k],0);
 spawns.push([0,5.18,Math.PI+.49],[-.757,3.53,.427],[1.8,-1.72,1.3],[-4.94,5.74,1.5],[-.68,-8.53,.02],[9.81,5.39,-1.51]);
-const map={W,D,pad,decks,ramps,props,blocks,pickups,spawns,zone,height,surface,rampTop,slope,contains,sees,nearby,obstruction};
+const pickupCells=buckets(pickups,.68);
+const nearPickups=(x,z)=>pickupCells[cell(x,z)];
+const map={W,D,pad,nearPickups,decks,ramps,props,blocks,pickups,spawns,zone,height,surface,rampTop,slope,contains,sees,nearby,obstruction};
 Object.assign(Paw,{clamp,TAU,mix,dist,angle,turn,rng,items,colors,zones,map});
 })();
 
@@ -377,7 +392,8 @@ class Match{
   }
  }
  acquire(c){
-  for(const p of this.pickups){
+  for(const site of m.nearPickups(c.x,c.z)){
+   const p=this.pickups[site.id];
    if(p.cd||abs(p.x-c.x)>.68||abs(p.z-c.z)>.68||abs(p.y-c.y)>.81)continue;
    if(p.value){
     if(dist(c,p)>.542)continue;
