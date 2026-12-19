@@ -161,6 +161,9 @@ button *{pointer-events:none}
 #panel input{display:block;min-height:46px;width:100%;font:650 16px/1.2 system-ui;color:var(--text);border:1px solid #ffffff48;border-radius:12px;background:#111c2b;padding:11px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 #panel .invite{margin:12px auto;padding:13px 16px;border-radius:13px;background:#ffffff10;font:750 20px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;text-align:center;letter-spacing:.03em;user-select:text;-webkit-user-select:text;color:var(--gold)}
 #panel .invite:empty{display:none}
+#panel .joinRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:12px}
+#panel .joinRow input{min-width:0}
+#panel #codeIssue{color:var(--gold)}
 #panel .roomStatus{margin:10px 0}
 #panel .friend{color:var(--mint);border-color:#5af3d05e}
 #studio{position:absolute;inset:0;pointer-events:auto;display:flex;gap:10px;flex-direction:column;padding:var(--g);cursor:auto}

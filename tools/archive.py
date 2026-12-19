@@ -17,7 +17,7 @@ PREFIX = f"kitty-rumble-v{VERSION}"
 GAME_FILES = """
 index.html game.json cover.webp style.css CREDITS.txt
 xd-i18n.js xd-play.js world.js mesh.js fight.js wrestle.js
-cats.js render.js effects.js studio.js hud.js audio.js main.js
+cats.js render.js effects.js studio.js hud.js audio.js gyro.js main.js
 rooms.js room-core.js voices.js soundbank.js dev/referee.mjs
 cat-light.bin cat.bin tabby.webp city.webp roof.webp faces.webp
 floor.webp wood.webp brick.webp bump.webp paint.webp cracks.webp
@@ -26,7 +26,7 @@ meows.mp3 neon.mp3 pads.mp3 skyline.mp3 locales/en.json locales/zh-CN.json
 TOOLS = """
 archive.py balance.cjs build-room.cjs build-gait.cjs film-gait.cjs mix-reel.cjs
 pack.cjs screenshots.cjs serve.cjs verify-audio.cjs verify-contact.py
-verify-docs.cjs verify-gait.cjs verify-gait-view.cjs verify-game.cjs verify-room.mjs
+verify-docs.cjs verify-gait.cjs verify-gait-view.cjs verify-game.cjs verify-room.mjs verify-platform.cjs
 """.split()
 DOCS = [
     "README.md", "README.en.md",
@@ -59,9 +59,9 @@ def checksums(files):
 
 def build():
     for script in ("build-room.cjs", "pack.cjs", "build-gait.cjs", "verify-game.cjs",
-                   "verify-gait.cjs", "verify-room.mjs", "verify-docs.cjs"):
+                   "verify-gait.cjs", "verify-room.mjs", "verify-platform.cjs", "verify-docs.cjs"):
         subprocess.run(["node", str(ROOT / "tools" / script)], check=True, cwd=ROOT)
-    if len(set(GAME_FILES)) != 41 or len(SOURCE) != len(set(SOURCE)):
+    if len(set(GAME_FILES)) != 42 or len(SOURCE) != len(set(SOURCE)):
         raise ValueError("Unexpected or duplicate files in release manifest")
 
     files = {}

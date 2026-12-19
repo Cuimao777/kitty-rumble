@@ -24,7 +24,7 @@ html=html.replace(/<script defer src="([^"]+)"><\/script>\s*/g,(_,f)=>{
 });
 const scripts=boot.map(s=>'<script>\n'+s.replace(/<\/script/gi,'<\\/script')+'\n</script>').join('\n');
 html=html.replace('</body>',()=>scripts+'\n<!--\n'+read('CREDITS.txt')+'\n-->\n</body>');
-assert(boot.length===18);
+assert(boot.length===19);
 assert(!html.includes('<script src=')&&!html.includes('<link rel="stylesheet"'));
 // Keep both languages embedded. Only the initial locale and page title differ.
 const defaultLocale='new URLSearchParams(location.search).get("lang")||"zh-CN"';
