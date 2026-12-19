@@ -1,0 +1,9 @@
+* text=auto eol=lf
+# Match the deployed snapshot byte-for-byte, including generated sound tables.
+catcity-3d/** -text
+*.bin binary
+*.mp3 binary
+*.webp binary
+*.jpg binary
+*.png binary
+*.zip binary
