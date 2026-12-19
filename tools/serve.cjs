@@ -1,6 +1,7 @@
 /* Bind only to this machine. No account, telemetry or publishing. */
 const {createServer}=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const dir=path.resolve(__dirname,'../catcity-3d');
+const browserMotion=fs.readFileSync(path.join(__dirname,'browser-motion.js'),'utf8');
 const types={css:'text/css',html:'text/html',js:'text/javascript',webp:'image/webp',png:'image/png',jpg:'image/jpeg',json:'application/json',bin:'application/octet-stream',gz:'application/octet-stream',mp3:"audio/mpeg",ogg:'audio/ogg'};
 createServer((req,res)=>{
  let route=req.url.split('?')[0];
@@ -17,6 +18,7 @@ createServer((req,res)=>{
  }
  fs.readFile(isGait?path.join(__dirname,'..',route):path.join(dir,route),(err,data)=>{
   if(err){res.writeHead(404);res.end();return}
+  if(route==='/gyro.js')data=Buffer.from(data.toString('utf8')+'\n'+browserMotion);
   res.writeHead(200,{'Content-Type':types[ext],'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Length':data.length});
   res.end(data)
  })

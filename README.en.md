@@ -47,6 +47,10 @@ The tuxedo cat in front of you has three fish. Tap to pounce, then keep swiping 
 
 Friend rooms require TapTap Play real-time support on your device and in your region. Duels are invite-only and keep running when you open the menu.
 
+**Gyro camera.** In the pause or multiplayer menu, set the speed from 0.2× to 3.0× (default 1.0×), then tap **Gyro camera**. Turn the phone left or right in portrait to pan. Tap the crosshair to recenter. **Axis settings** lets you lock pitch or invert either axis. **Reset** restores the default speed and axes. Settings are saved, and motion stays off until you enable it each session. Dragging always works.
+
+TapTap Play supplies its own motion samples. For the standalone page served by `npm start` or built with `npm run build`, use a touch browser with motion sensors in a secure context (HTTPS or localhost) and allow motion access when prompted.
+
 ## Screenshots
 
 | Take the high route | Land a hit |

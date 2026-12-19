@@ -26,6 +26,7 @@ try{
  if(pref.skin>5)pref.skin=0;if(pref.traits>134)pref.traits=0;if(pref.stage>2)pref.stage=0;
  for(const k of ['mute','quiet'])if(typeof d[k]==='boolean')pref[k]=d[k];
  if(d.mix&&typeof d.mix==='object')pref.mix=d.mix;
+ if(d.gyro&&typeof d.gyro==='object')pref.gyro=d.gyro;
  if(Number.isFinite(d.pitch))pref.pitch=clamp(d.pitch,-.08,1.135);
  if(Number.isFinite(d.zoom))pref.zoom=clamp(d.zoom,1.32,4.56);
  if(Array.isArray(d.records)&&d.records.length===3&&d.records.every(n=>Number.isInteger(n)&&n>=0))pref.records=d.records;
@@ -43,6 +44,23 @@ const voiceOrder=['warn','roar','duel','hurt','soft','purr'];
 const announce=(s,sec)=>{if(!g.demo&&!page)hud.notify(s,sec)};
 const timeNow=()=>performance.now();
 const platform=window.xdPlay.connect({api:2});
+// Only standalone browser builds provide a native motion source. TapTap
+// already supplies screen-aligned radians, so never rotate its samples again.
+const browserMotion=!inFeed&&Paw.browserMotion?.(motionStatus,motionSample);
+const gyro=new Paw.GyroCamera(browserMotion||send,()=>announce(tr('gyroUnavailable'),2.8),pref.gyro);
+pref.gyro=gyro.settings;
+let gyroSupported=inFeed||!!browserMotion;
+function motionStatus(m){
+ if(!gyro.active)return;
+ if(m.ok===true)gyro.grant();
+ else if(m.ok===false){
+  if(m.permission==='unsupported')gyroSupported=false;
+  gyro.fail()
+ }
+}
+function motionSample(sample){
+ if(ready&&mode==='human'&&running&&!document.hidden&&!page&&!g.over)gyro.sample(sample,g)
+}
 let friend=null,beforeRoom=null,liveCap=false;
 platform.ready.then(()=>{liveCap=platform.capabilities.has('realtime');if(ready&&page==='pause'&&!friend)show('pause')});
 function inviteText(state){
@@ -95,11 +113,15 @@ function renderRooms(){
   '<input id="code" type="text" maxlength="53" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="'+esc(tr('enterCode'))+'" aria-label="'+esc(tr('enterCode'))+'">'+
   '<p id="codeIssue"></p>'+button('join','next',tr('join'),'fill')+'<p class="space">'+tr('remain')+'</p>';
  if(page==='invite')return '<h2>'+tr('rooms')+'</h2><div id="inviteCode" class="invite"></div><p class="roomStatus" id="roomInfo">'+tr('connecting')+'</p>'+button('leave','back',tr('cancel'),'fill');
+ return '<div id="roomSummary">'+roomSummary()+'</div>'+
+  (page==='live'?button('close','play',tr('playRoom'),'main fill'):'')+button('leave','back',tr('leave'),'fill'+(page==='versus'?' main':''))
+}
+function roomSummary(){
  const p=g.player,b=g.cats.find(o=>o!==p);
  const a=page==='versus'?(p.score===b.score?'draw':p.score>b.score?'matchWon':'lose'):'duel';
  const line=(c,name)=>'<div class="standing '+(c===p?'me':'')+'">'+face(c.skin)+'<b>'+tr(name)+'</b>'+icon('fish')+'<strong>'+c.score+'</strong></div>';
  return '<h2>'+tr(a)+'</h2><p class="space">'+tr(friend?.local?'isLocal':'duel')+'</p>'+
- line(p,'me')+line(b,'opponent')+(page==='live'?'<p class="space">'+tr('liveHint')+'</p>'+button('close','play',tr('playRoom'),'main fill'):'')+button('leave','back',tr('leave'),'fill'+(page==='versus'?' main':''))
+ line(p,'me')+line(b,'opponent')+(page==='live'?'<p class="space">'+tr('liveHint')+'</p>':'')
 }
 
 let lastClinch=null;
@@ -116,9 +138,13 @@ function save(live=true){
  if(!ready||g.demo||mode!=='human'||friend)return;
  pref.zoom=g.zoom;pref.pitch=g.pitch;
  if(live&&g.started&&!g.over&&g.time>0&&firstControl)pref.live=JSON.parse(JSON.stringify(g.pack()));
+ persistPreferences();
+ saveAt=timeNow()
+}
+// A live room may change camera preferences, never the solo checkpoint.
+function persistPreferences(){
  const s=JSON.stringify(pref);
  if(inFeed){store[KEY]=s;send('store',{data:store})}else try{localStorage.setItem(KEY,s)}catch(_){}
- saveAt=timeNow()
 }
 function snapshot(){
  return {score:g.player.score,personalScore:g.demo?0:g.personal,best:pref.records[g.stage],round:g.stage+1,label:tr('battle',{stage:tr(g.duel?'duel':'stages.'+g.stage),time:Math.ceil(g.time)}),over:g.over,audio:sound.state}
@@ -259,7 +285,7 @@ function toggleAudio(){
  else if(page&&!studio.open)show(page,returnPage)
 }
 function center(){
- g.yaw=Math.PI-g.player.face;g.pitch=.383;g.zoom=2.34;camera.reset();sound.tick()
+ gyro.recenter();g.yaw=Math.PI-g.player.face;g.pitch=.383;g.zoom=2.34;camera.reset();sound.tick()
 }
 function action(id){
  if(friend?.game&&['score','radar','pause'].includes(id)){show('live');return}
@@ -434,11 +460,19 @@ function mixAction(go){
  paintMix()
 }
 panel.addEventListener('input',e=>{
+ if(e.target.id==='gyroSpeed'){
+  gyro.speed=e.target.valueAsNumber;paintGyro();return
+ }
  const k=e.target.dataset.bus;
  if(page!=='mix'||!Object.hasOwn(sound.mix,k))return;
  activity();sound.setMix({[k]:Number(e.target.value)});el('lvl-'+k,e.target.value);paintMix()
 });
 panel.addEventListener('change',e=>{
+ if(e.target.closest('.gyroSettings')){
+  const axis=e.target.dataset.axis;
+  if(['flat','flipX','flipY'].includes(axis))gyro.settings[axis]=e.target.checked;
+  paintGyro();persistPreferences();return
+ }
  const k=e.target.dataset.bus;
  if(page!=='mix'||!Object.hasOwn(sound.mix,k))return;
  if(!sound.sample&&sound.mix[k]){
@@ -447,6 +481,34 @@ panel.addEventListener('change',e=>{
  }
  save()
 });
+function gyroControls(){
+ const label=tr('gyro')+' · '+tr(gyro.enabled?'on':'off');
+ const axes=[['flat','gyroFlat'],['flipX','gyroFlipX'],['flipY','gyroFlipY']];
+ return button('gyro','camera',label,gyro.enabled?'fill chosen':'fill')+
+  '<div class="gyroSettings"><div class="gyroLine"><label for="gyroSpeed">'+tr('gyroSpeed')+'</label>'+
+  '<input id="gyroSpeed" type="range" min="0.2" max="3" step="0.1"><output id="gyroValue" for="gyroSpeed"></output>'+
+  button('gyroReset','',tr('gyroReset'))+'</div>'+
+  '<details><summary>'+tr('gyroAxes')+'</summary><div class="gyroAxes">'+
+  axes.map(([k,key])=>'<label><input type="checkbox" data-axis="'+k+'">'+tr(key)+'</label>').join('')+
+  '</div></details></div>'
+}
+function paintGyro(){
+ const slider=$('gyroSpeed');
+ if(!slider)return;
+ slider.value=gyro.speed;
+ const value=gyro.speed.toFixed(1)+'×';
+ el('gyroValue',value);slider.setAttribute('aria-valuetext',value);
+ for(const box of panel.querySelectorAll('[data-axis]')){
+  box.checked=gyro.settings[box.dataset.axis];
+  box.disabled=box.dataset.axis==='flipY'&&gyro.settings.flat
+ }
+}
+function renderPanel(html){
+ panel.innerHTML=html;
+ if((page!=='pause'&&page!=='live')||!gyroSupported||(inFeed&&!platform.connected)||!(hud.touch||navigator.maxTouchPoints))return;
+ panel.querySelector('button.fill[data-go="close"]')?.insertAdjacentHTML('afterend',gyroControls());
+ paintGyro()
+}
 function show(next,via=''){
  if(g.demo)return;
  if(friend?.game&&next==='pause')next='live';
@@ -455,7 +517,7 @@ function show(next,via=''){
   $('studio').inert=true;$('studio').style.visibility='hidden'
  }else if(studio.open)studio.close();
  if(page==='voices')sound.silence();
- page=next;returnPage=via;clearInput();save();
+ gyro.stop();page=next;returnPage=via;clearInput();save();
  const p=g.player,stats=tr('status',{hits:p.hits,chain:p.biggest}),stageName=tr('stages.'+g.stage);
  if(next==='coats'||next==='review'||next==='drill'){
   veil.hidden=true;$('hud').hidden=true;sound.silence();
@@ -498,7 +560,7 @@ function show(next,via=''){
   }
  }
  panel.classList.toggle('isMix',page==='mix');
- panel.innerHTML=s;veil.hidden=false;$('hud').hidden=true;
+ renderPanel(s);veil.hidden=false;$('hud').hidden=true;
  if(page==='map')radar(g,$('big'),true);
  panel.scrollTop=0;panel.focus({preventScroll:true});
  if(page!=='over'&&page!=='versus')sound.silence();
@@ -522,6 +584,16 @@ async function menu(go){
   if(returnPage)show(returnPage);else closePage();return
  }
  if(go==='close'){if(g.over)show('over');else closePage();return}
+ if(go==='gyroReset'){
+  Object.assign(gyro.settings,{speed:1,flat:false,flipX:false,flipY:false});
+  paintGyro();persistPreferences();return
+ }
+ if(go==='gyro'){
+  if(!running||document.hidden||mode!=='human'||g.demo||!gyroSupported)return;
+  gyro.enabled=!gyro.enabled;closePage();
+  if(gyro.enabled){announce(tr('gyroHint'),2.2);gyro.start()}
+  return
+ }
  if(go==='sound'){toggleAudio();return}
  if(page==='mix'){mixAction(go);return}
  if(go==='retry'){restart(g.stage);return}
@@ -634,10 +706,12 @@ function startLoop(){
 }
 function stopLoop(){
  if(frame)cancelAnimationFrame(frame);frame=0;clearInput();sound.on=false;sound.sync()
+ gyro.stop()
 }
 function loop(ms){
  frame=0;if(!running||document.hidden||!ready)return;
  const span=Math.max(0,(ms-prev)*.001),dt=Math.min(.11,span);prev=ms;
+ if(gyro.enabled&&!page&&!g.demo&&!g.over)gyro.update();else gyro.stop();
  if(!page){
   visual+=dt;hud.update(dt);
   if(g.demo)demo(span);else if(!g.over)updateDrive();
@@ -665,7 +739,8 @@ function loop(ms){
  }else if(studio.open&&page!=='mix'){studio.draw(stage,v,dt)}
  else if(friend?.game&&!friend.done&&page==='live'){
   visual+=dt;roomStatus();fx.update(dt);cam=camera.follow(g,v,fx,dt);render();
-  if(Math.ceil(g.time)!==lastSecond){lastSecond=Math.ceil(g.time);panel.innerHTML=renderRooms()}
+  // Keep the settings DOM mounted while a player drags the speed slider.
+  if(Math.ceil(g.time)!==lastSecond){lastSecond=Math.ceil(g.time);$('roomSummary').innerHTML=roomSummary()}
  }
  sound.update(g,page,studio,hud.reenter||!!friend?.startsIn,camera.orbit||0);
  if(page==='mix')paintMix();
@@ -674,7 +749,14 @@ function loop(ms){
 addEventListener('message',e=>{
  const m=e.data;
  if(!inFeed||!m||m.__h!==1||e.source!==parent)return;
+ if((m.type==='mode'||m.type==='init')&&m.mode==='ai'){gyro.enabled=false;gyro.stop()}
  switch(m.type){
+  case 'motion.status':
+   motionStatus(m);
+   break;
+  case 'motion':
+   motionSample(m.sample);
+   break;
   case 'init':
    safe=m.safe||{};seed=m.seed>>>0;resume=!!m.resume;sound.hostMute=!!m.muted;
    if(!initialized||ready&&mode!==m.mode){

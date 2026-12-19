@@ -12,6 +12,7 @@ html=html.replace('<link rel="stylesheet" href="style.css">',()=>'<style>\n'+she
 const boot=['window.PAW_FILES='+JSON.stringify(media)+';'];
 html=html.replace(/<script defer src="([^"]+)"><\/script>\s*/g,(_,f)=>{
  let s=read(f);
+ if(f==='gyro.js')s+='\n'+fs.readFileSync(path.join(__dirname,'browser-motion.js'),'utf8');
  if(f==='xd-play.js')s=s.replace(/^ \* Copy this file.*$/m,'');
  if(f==='xd-i18n.js'){
   s=s.replace(/^\/\/.*?<script src=.*$/m,'');
@@ -24,7 +25,7 @@ html=html.replace(/<script defer src="([^"]+)"><\/script>\s*/g,(_,f)=>{
 });
 const scripts=boot.map(s=>'<script>\n'+s.replace(/<\/script/gi,'<\\/script')+'\n</script>').join('\n');
 html=html.replace('</body>',()=>scripts+'\n<!--\n'+read('CREDITS.txt')+'\n-->\n</body>');
-assert(boot.length===18);
+assert(boot.length===19);
 assert(!html.includes('<script src=')&&!html.includes('<link rel="stylesheet"'));
 // Keep both languages embedded. Only the initial locale and page title differ.
 const defaultLocale='new URLSearchParams(location.search).get("lang")||"zh-CN"';

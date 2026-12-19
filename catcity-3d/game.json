@@ -17,6 +17,7 @@
   "inputs": [
     "tap",
     "drag",
+    "gyro",
     "keyboard",
     "mouse"
   ],
