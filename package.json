@@ -1,0 +1,28 @@
+{
+  "name": "kitty-rumble",
+  "version": "1.0.0",
+  "private": true,
+  "description": "猫咪大作战 · A third-person WebGL 2 rooftop cat brawler for browsers and TapTap Play.",
+  "homepage": "https://play.taptap.com/p/xzq4v2-mao-mi-da-zuo-zhan",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Cuimao777/kitty-rumble.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node tools/serve.cjs",
+    "build": "node tools/build-room.cjs && node tools/pack.cjs && node tools/build-gait.cjs",
+    "test": "node tools/verify-game.cjs && node tools/verify-gait.cjs && node tools/verify-room.mjs && node tools/verify-docs.cjs",
+    "test:balance": "node tools/balance.cjs 5",
+    "test:browser": "node tools/pack.cjs && node tools/verify-audio.cjs --round",
+    "test:gait": "node tools/build-gait.cjs && node tools/verify-gait-view.cjs",
+    "media:gait": "node tools/build-gait.cjs && node tools/verify-gait-view.cjs --images && node tools/film-gait.cjs",
+    "screenshots": "node tools/pack.cjs && node tools/screenshots.cjs",
+    "archive": "python tools/archive.py"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.1"
+  }
+}

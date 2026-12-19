@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d151d">
+<title>猫咪大作战 · 步态实验室</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="../world.js"></script>
+<script defer src="../mesh.js"></script>
+<script defer src="../fight.js"></script>
+<script defer src="../wrestle.js"></script>
+<script defer src="../render.js"></script>
+<script defer src="../cats.js"></script>
+<script defer src="stride.js"></script>
+<script defer src="viewer.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" fill="currentColor" aria-hidden="true"><ellipse cx="7" cy="17" rx="4.2" ry="5.4" transform="rotate(-24 7 17)"/><ellipse cx="15" cy="9" rx="4.2" ry="5.7" transform="rotate(-9 15 9)"/><ellipse cx="25" cy="9" rx="4.2" ry="5.7" transform="rotate(9 25 9)"/><ellipse cx="33" cy="17" rx="4.2" ry="5.4" transform="rotate(24 33 17)"/><path d="M10 24Q20 8 30 24C37 35 28 37 23 35Q20 34 17 35C12 37 3 35 10 24Z"/></svg>
+      <b data-i="brand">猫咪大作战</b><span class="slash">/</span><h1 data-i="title">步态实验室</h1>
+    </div>
+    <nav><button id="lang">English</button><a href="https://play.taptap.com/p/xzq4v2-mao-mi-da-zuo-zhan" rel="noreferrer" target="_blank"><span data-i="open">开玩</span> ↗</a></nav>
+  </header>
+  <div class="board">
+    <article>
+      <div id="scene">
+        <canvas id="cat" aria-hidden="true"></canvas>
+        <canvas id="marks" aria-hidden="true"></canvas>
+        <div class="stage-head">
+          <span class="badge"><i></i><b id="clipName"></b><span id="rateRead"></span></span>
+          <div class="angles"><button id="orbit"></button><button id="spots" aria-pressed="true" data-i="show">爪垫标记</button></div>
+        </div>
+        <div class="stage-foot"><span data-i="drag">拖动旋转</span><span id="phase"></span></div>
+        <div id="wait" role="status"></div>
+      </div>
+      <section id="chart" aria-label="Gait timing">
+        <div class="plot">
+          <div id="pawNames"></div>
+          <div id="curve">
+            <canvas id="bands"></canvas>
+            <input id="seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Cycle">
+          </div>
+        </div>
+        <div class="axis"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+      </section>
+      <div class="player">
+        <div class="transport">
+          <button id="prev">◀│</button><button id="play" class="strong">Ⅱ</button><button id="next">│▶</button>
+          <span id="frame"></span>
+        </div>
+        <div id="rates" class="segments"><button data-rate=".25">0.25×</button><button data-rate=".5">0.5×</button><button data-rate="1">1×</button></div>
+      </div>
+    </article>
+    <aside>
+      <div class="eyebrow" data-i="model">游戏骨骼 · 24 根</div>
+      <h2 data-i="choose">看猫怎样落爪</h2>
+      <div class="segments" id="clips"><button data-clip="stalk" data-i="stalk"></button><button data-clip="walk" data-i="walk"></button><button data-clip="trot" data-i="trot"></button></div>
+      <p id="guide"></p>
+      <div class="stats">
+        <div><small data-i="duration"></small><strong id="period"></strong></div>
+        <div><small data-i="gap"></small><strong id="lag"></strong></div>
+      </div>
+      <div class="legend">
+        <h3 data-i="read"></h3>
+        <p data-i="lines"></p>
+        <p data-i="how"></p>
+      </div>
+      <div id="order"></div>
+    </aside>
+  </div>
+  <footer>
+    <span data-i="credit"></span>
+    <a id="notes" href="https://github.com/Cuimao777/kitty-rumble/blob/main/docs/GAIT.zh-CN.md" rel="noreferrer" target="_blank"><span data-i="notes"></span> ↗</a>
+  </footer>
+</main>
+</body>
+</html>
