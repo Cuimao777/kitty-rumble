@@ -17,7 +17,6 @@
   "inputs": [
     "tap",
     "drag",
-    "gyro",
     "keyboard",
     "mouse"
   ],
@@ -36,13 +35,9 @@
     "maxLevel": 1,
     "end": "restart"
   },
-  "nearby": true,
   "multiplayer": {
     "maxPlayers": 2,
     "tickRate": 20,
-    "matchmaking": true
-  },
-  "tokenExceptions": [
-    { "model": "GPT-6.3 Astra", "version": "gyro-duels", "reason": "no-counter" }
-  ]
+    "matchmaking": false
+  }
 }

@@ -10,7 +10,7 @@ The design started with one question. When the cats lock paws, what can the play
 flowchart TD
     Input["Keyboard, pointer and touch"] --> Client["main.js · Input and modes"]
     Client --> Solo["Solo and sparring"]
-    Client --> Room["rooms.js · Multiplayer"]
+    Client --> Room["rooms.js · Friend rooms"]
     Solo --> Rules["world.js · fight.js · wrestle.js<br/>90 Hz fixed step"]
     Rules --> Local["Local state and events"]
     Rules -->|Shared at build time| Ref["room-core.js → dev/referee.mjs"]
@@ -56,8 +56,7 @@ An early referee timed out on startup while preparing navigation and collision d
 - The [client](../catcity-3d/rooms.js) sends an increasing sequence number, movement, yaw, boost, buttons and appearance. A room code is only needed to join.
 - The [referee](../catcity-3d/room-core.js) validates integer ranges, ignores stale sequences and resolves movement, items, clinches and scores at a fixed step. After 378 ms without fresh input it clears movement and the pending button mask.
 - The host is configured to send 20 updates per second. Ordinary motion is smoothed between views. During a clinch, the client advances one shared pose clock up to 57 ms beyond the newest state so the paws stay aligned. Serial numbers deduplicate sound and effect events.
-- TapTap Play runs the referee for online private rooms and quick matches. Nearby play relays controls and views through the SDK's `nearby` channel with the room creator running the same rules. Local preview also relays frames between windows. For a local quick match the two windows elect one to run the referee. Static and offline builds support solo play.
-- The [gyro camera](../catcity-3d/gyro.js) integrates screen-aligned angular rates using the host's sample timestamps. Raw samples stay on the device. Menus, backgrounding and demo handback stop the subscription.
+- A plain static server and the standalone HTML support solo features. TapTap's local preview can forward messages between two windows, with the creator's window running the referee. Live rooms use the platform referee.
 
 ## Making room for a hit in the mix
 

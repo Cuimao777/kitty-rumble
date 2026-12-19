@@ -43,25 +43,12 @@ const voiceOrder=['warn','roar','duel','hurt','soft','purr'];
 const announce=(s,sec)=>{if(!g.demo&&!page)hud.notify(s,sec)};
 const timeNow=()=>performance.now();
 const platform=window.xdPlay.connect({api:2});
-const gyro=new Paw.GyroCamera(send,()=>announce(tr('gyroUnavailable'),2.8));
-let friend=null,beforeRoom=null,liveCap=false,nearCap=false,nearbyMode=false;
-let gyroSupported=true;
-platform.ready.then(()=>{
- liveCap=platform.capabilities.has('realtime');nearCap=platform.capabilities.has('nearby');
- nearbyMode=nearCap&&!liveCap;
- if(ready&&page==='pause'&&!friend)show('pause')
-});
-function gyroButton(){
- if(!gyroSupported||!platform.connected||!(hud.touch||navigator.maxTouchPoints))return '';
- return button('gyro','camera',tr('gyro')+' · '+tr(gyro.enabled?'on':'off'),gyro.enabled?'fill chosen':'fill')
-}
+let friend=null,beforeRoom=null,liveCap=false;
+platform.ready.then(()=>{liveCap=platform.capabilities.has('realtime');if(ready&&page==='pause'&&!friend)show('pause')});
 function inviteText(state){
  if(!friend||page!=='invite')return;
  el('inviteCode',friend.code);
- const status=state==='reconnecting'?'reconnecting':friend.action==='match'?'matching':
-  state==='waiting'||state==='ready'&&!friend.nearby?(friend.local?'waitingLocal':'waiting'):
-  state==='open'||state==='ready'?'connected':'connecting';
- el('roomInfo',tr(status))
+ el('roomInfo',tr(state==='waiting'?(friend.local?'waitingLocal':'waiting'):state==='open'||state==='ready'?'connected':state==='reconnecting'?'reconnecting':'connecting'))
 }
 function leaveFriend(reason=''){
  if(!friend)return;
@@ -77,10 +64,10 @@ function leaveFriend(reason=''){
  if(g.over)show('over')
 }
 function openFriend(action,code){
- if(!(nearbyMode?nearCap:liveCap)||friend||g.demo||mode!=='human'||!running||document.hidden)return;
+ if(!liveCap||friend||g.demo||mode!=='human')return;
  save();
  beforeRoom={game:g,result,control:firstControl,resume:hud.reenter,visual,endAt};
- friend=new Paw.FriendRoom(platform,pref.skin,{
+ show('invite');friend=new Paw.FriendRoom(platform,pref.skin,{
   emit:event,status:inviteText,exit:leaveFriend,
   enter:match=>{
    g=match;result=null;firstControl=false;hud.reenter=false;closePage();clearInput();
@@ -91,8 +78,7 @@ function openFriend(action,code){
    sound.event('end',{},g,g.yaw);clearInput();show('versus');state(true)
   }
  },pref.traits);
- show('invite');
- try{friend.open(action,code,nearbyMode)}catch(_){leaveFriend('error')}
+ try{friend.open(action,code)}catch(_){leaveFriend('error')}
 }
 function roomStatus(){
  const f=friend;
@@ -104,23 +90,16 @@ function roomStatus(){
  }
 }
 function renderRooms(){
- if(page==='rooms'){
-  const label=esc(tr(nearbyMode?'nearCode':'enterCode'));
-  const tabs=liveCap&&nearCap?'<div class="grid">'+
-   button('online','',tr('online'),nearbyMode?'':'chosen')+button('nearby','',tr('nearby'),nearbyMode?'chosen':'')+'</div>':'';
-  return header(tr('rooms'),true)+'<p>'+tr('duelInfo')+'</p>'+tabs+
-   (nearbyMode?'<p class="space">'+tr('nearInfo')+'</p>':button('match','paw',tr('match'),'fill main'))+
-   button('host','cat',tr(nearbyMode?'nearHost':'host'),nearbyMode?'fill main':'fill friend')+
-   '<div class="joinRow"><input id="code" type="text" '+(nearbyMode?'inputmode="numeric" maxlength="9"':'maxlength="53"')+
-   ' spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="'+label+'" aria-label="'+label+'">'+
-   button('join','',tr('join'))+'</div><p id="codeIssue" role="alert"></p><p class="space">'+tr('remain')+'</p>'
- }
- if(page==='invite')return '<h2>'+tr('rooms')+'</h2><div id="inviteCode" class="invite"></div><p class="roomStatus" id="roomInfo" role="status">'+tr('connecting')+'</p>'+button('leave','back',tr('cancel'),'fill');
+ if(page==='rooms')return header(tr('rooms'),true)+'<p>'+tr('duelInfo')+'</p>'+
+  button('host','cat',tr('host'),'fill main')+'<h3>'+tr('join')+'</h3>'+
+  '<input id="code" type="text" maxlength="53" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="'+esc(tr('enterCode'))+'" aria-label="'+esc(tr('enterCode'))+'">'+
+  '<p id="codeIssue"></p>'+button('join','next',tr('join'),'fill')+'<p class="space">'+tr('remain')+'</p>';
+ if(page==='invite')return '<h2>'+tr('rooms')+'</h2><div id="inviteCode" class="invite"></div><p class="roomStatus" id="roomInfo">'+tr('connecting')+'</p>'+button('leave','back',tr('cancel'),'fill');
  const p=g.player,b=g.cats.find(o=>o!==p);
  const a=page==='versus'?(p.score===b.score?'draw':p.score>b.score?'matchWon':'lose'):'duel';
  const line=(c,name)=>'<div class="standing '+(c===p?'me':'')+'">'+face(c.skin)+'<b>'+tr(name)+'</b>'+icon('fish')+'<strong>'+c.score+'</strong></div>';
- return '<h2>'+tr(a)+'</h2><p class="space">'+tr(friend?.local?'isLocal':friend?.nearby?'nearby':'duel')+'</p>'+
- line(p,'me')+line(b,'opponent')+(page==='live'?'<p class="space">'+tr('liveHint')+'</p>'+gyroButton()+button('close','play',tr('playRoom'),'main fill'):'')+button('leave','back',tr('leave'),'fill'+(page==='versus'?' main':''))
+ return '<h2>'+tr(a)+'</h2><p class="space">'+tr(friend?.local?'isLocal':'duel')+'</p>'+
+ line(p,'me')+line(b,'opponent')+(page==='live'?'<p class="space">'+tr('liveHint')+'</p>'+button('close','play',tr('playRoom'),'main fill'):'')+button('leave','back',tr('leave'),'fill'+(page==='versus'?' main':''))
 }
 
 let lastClinch=null;
@@ -213,7 +192,6 @@ function restart(stageId=pref.stage){
 function setMode(next,restore=false){
  if(!ready){mode=next;resume=restore;return}
  if(next==='ai'){
-  gyro.enabled=false;gyro.stop();
   if(friend)leaveFriend();save();mode='ai';fresh(true);return
  }
  if(mode==='human')return;
@@ -281,7 +259,7 @@ function toggleAudio(){
  else if(page&&!studio.open)show(page,returnPage)
 }
 function center(){
- gyro.recenter();g.yaw=Math.PI-g.player.face;g.pitch=.383;g.zoom=2.34;camera.reset();sound.tick()
+ g.yaw=Math.PI-g.player.face;g.pitch=.383;g.zoom=2.34;camera.reset();sound.tick()
 }
 function action(id){
  if(friend?.game&&['score','radar','pause'].includes(id)){show('live');return}
@@ -477,7 +455,7 @@ function show(next,via=''){
   $('studio').inert=true;$('studio').style.visibility='hidden'
  }else if(studio.open)studio.close();
  if(page==='voices')sound.silence();
- gyro.stop();page=next;returnPage=via;clearInput();save();
+ page=next;returnPage=via;clearInput();save();
  const p=g.player,stats=tr('status',{hits:p.hits,chain:p.biggest}),stageName=tr('stages.'+g.stage);
  if(next==='coats'||next==='review'||next==='drill'){
   veil.hidden=true;$('hud').hidden=true;sound.silence();
@@ -489,7 +467,7 @@ function show(next,via=''){
  if(['rooms','invite','live','versus'].includes(page))s=renderRooms();
  else if(page==='pause'){
   s=header(tr('home'),false)+'<div class="group">'+face(p.skin)+'<div><b>'+stageName+' · '+clock(g.time)+'</b><small>'+stats+'</small></div><strong>'+tr('tally',{n:p.score})+'</strong></div>'+
-  button('close','play',tr(g.started?'play':'start'),'main fill')+(liveCap||nearCap?button('rooms','cat',tr('rooms'),'fill friend'):'')+gyroButton()+'<div class="grid">'+
+  button('close','play',tr(g.started?'play':'start'),'main fill')+(liveCap?button('rooms','cat',tr('rooms'),'fill friend'):'')+'<div class="grid">'+
   [['coats','cat','mycat'],['voices','mic','voices'],['help','help','help'],['modes','stage','modes'],['awards','award','awards'],['map','map','map']].map(a=>button(a[0],a[1],tr(a[2]))).join('')+
   button('mix','mix',tr('mix'))+button('retry','retry',tr('restart'))+'</div>'+
   '<div class="grid">'+button('drill','paw',tr('drill'),'friend')+button('review','play',tr('review'),'friend')+'</div>'+
@@ -522,7 +500,6 @@ function show(next,via=''){
  panel.classList.toggle('isMix',page==='mix');
  panel.innerHTML=s;veil.hidden=false;$('hud').hidden=true;
  if(page==='map')radar(g,$('big'),true);
- if(page==='invite')inviteText(friend.status);
  panel.scrollTop=0;panel.focus({preventScroll:true});
  if(page!=='over'&&page!=='versus')sound.silence();
  if(page==='mix')paintMix()
@@ -531,19 +508,10 @@ async function menu(go){
  activity();
  if(page==='versus'&&go!=='leave')return;
  if(go==='leave'||page==='invite'&&go==='back'){leaveFriend();return}
- if(go==='gyro'){
-  if(!running||document.hidden||mode!=='human'||g.demo||!gyroSupported)return;
-  gyro.enabled=!gyro.enabled;closePage();
-  if(gyro.enabled){gyro.start();announce(tr('gyroHint'),2.2)}
-  return
- }
- if(go==='online'||go==='nearby'){nearbyMode=go==='nearby';show('rooms','pause');return}
- if(go==='match'){openFriend('match');return}
  if(go==='host'){openFriend('create');return}
  if(go==='join'){
   const code=$('code').value.trim();
-  const pattern=nearbyMode?/^[1-9][0-9]{8}$/:/^(?:[A-Za-z0-9]{1,16}|[a-z0-9-]{2,20}\.[\w-]{32})$/;
-  if(!pattern.test(code)){el('codeIssue',tr(nearbyMode?'nearCode':'invalidCode'));return}
+  if(!/^(?:[A-Za-z0-9]{1,16}|[a-z0-9-]{2,20}\.[\w-]{32})$/.test(code)){el('codeIssue',tr('invalidCode'));return}
   openFriend('join',code);return
  }
  if(go==='back'){
@@ -661,13 +629,10 @@ function demo(dt){
  }else if(p.wall>.06&&p.ground&&demoAt>demoTurns){tap('jump');demoTurns=demoAt+.39}
 }
 function startLoop(){
- if(friend)friend.suspended=!running||document.hidden;
  sound.on=running&&!document.hidden;sound.sync();
  if(ready&&running&&!frame&&!document.hidden){prev=timeNow();frame=requestAnimationFrame(loop)}
 }
 function stopLoop(){
- if(friend){friend.suspended=true;friend.mask=0}
- gyro.stop();
  if(frame)cancelAnimationFrame(frame);frame=0;clearInput();sound.on=false;sound.sync()
 }
 function loop(ms){
@@ -675,9 +640,7 @@ function loop(ms){
  const span=Math.max(0,(ms-prev)*.001),dt=Math.min(.11,span);prev=ms;
  if(!page){
   visual+=dt;hud.update(dt);
-  if(g.demo)demo(span);
-  else if(!g.over){if(gyro.enabled)gyro.update();updateDrive()}
-  else gyro.stop();
+  if(g.demo)demo(span);else if(!g.over)updateDrive();
   if(friend?.game){roomStatus();fx.update(dt)}
   else if(!hud.reenter&&g.started&&!g.over){
    carry+=dt;
@@ -715,8 +678,6 @@ addEventListener('message',e=>{
   case 'init':
    safe=m.safe||{};seed=m.seed>>>0;resume=!!m.resume;sound.hostMute=!!m.muted;
    if(!initialized||ready&&mode!==m.mode){
-    if(friend)leaveFriend();
-    gyro.enabled=false;gyro.stop();
     initialized=true;mode=m.mode||'ai';
     if(ready)fresh(mode==='ai',pref.stage,resume)
    }
@@ -724,18 +685,7 @@ addEventListener('message',e=>{
    break;
   case 'run':
    running=!!m.on;if(m.visit!=null)visit=m.visit;
-   // TapTap pauses the frame while asking the player to confirm a room.
-   // A temporary pause is not a channel close or a handback to the demo.
-   if(running){startLoop();state(true)}else{save();stopLoop()}break;
-  case 'motion.status':
-   if(m.ok===false&&m.permission!=='cancelled'){
-    if(m.permission==='unsupported')gyroSupported=false;
-    gyro.fail()
-   }
-   break;
-  case 'motion':
-   if(ready&&mode==='human'&&running&&!document.hidden&&!page&&!g.over)gyro.sample(m.sample,g);
-   break;
+   if(running){startLoop();state(true)}else{if(friend)leaveFriend();save();stopLoop()}break;
   case 'mode':setMode(m.mode,!!m.resume);break;
   case 'safe':safe=m.safe||{};if(ready)resize();break;
   case 'mute':sound.hostMute=!!m.muted;sound.sync();if(ready){hud.audio(sound);if(page==='pause')show(page)}break;

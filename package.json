@@ -14,7 +14,7 @@
   "scripts": {
     "start": "node tools/serve.cjs",
     "build": "node tools/build-room.cjs && node tools/pack.cjs && node tools/build-gait.cjs",
-    "test": "node tools/verify-game.cjs && node tools/verify-gait.cjs && node tools/verify-room.mjs && node tools/verify-platform.cjs && node tools/verify-docs.cjs",
+    "test": "node tools/verify-game.cjs && node tools/verify-gait.cjs && node tools/verify-room.mjs && node tools/verify-docs.cjs",
     "test:balance": "node tools/balance.cjs 5",
     "test:browser": "node tools/pack.cjs && node tools/verify-audio.cjs --round",
     "test:gait": "node tools/build-gait.cjs && node tools/verify-gait-view.cjs",

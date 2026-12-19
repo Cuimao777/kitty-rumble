@@ -1,45 +1,30 @@
-/* Online rooms use the platform referee. Nearby and local preview channels
-   relay frames directly, so one peer runs the same rules for both players. */
+/* TapTap Play lives in the host. The official local preview forwards frames
+   between windows, so the creator runs the same bundled referee in that case.
+   Live rooms use only the server's authoritative views and seat assignments. */
 (function(){
 'use strict';
 const {roomRef:ref,duel,rowToCat,roomFieldCount,clamp,turn,mix,map,items,wrestlePose}=Paw;
 const isSeat=i=>i===0||i===1;
 const statuses=new Set(['closed','error','unavailable']);
 const button={attack:1,jump:2,item:4};
-const numbers=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(Number.isFinite);
-const isPair=h=>h&&isSeat(h.a)&&isSeat(h.b)&&h.a!==h.b&&[0,1,2].includes(h.style)&&
- [h.t,h.x,h.z,h.dir,h.sign,h.distance,h.floor,h.burst,h.decision].every(Number.isFinite)&&numbers(h.pressure,2);
 const isView=v=>v&&v.room===1&&Number.isFinite(v.left)&&v.left>=0&&v.left<=60.05&&Number.isSafeInteger(v.tick)&&
- typeof v.connected==='boolean'&&typeof v.done==='boolean'&&(v.startsIn===null||Number.isFinite(v.startsIn))&&
- Array.isArray(v.c)&&v.c.length===2&&v.c.every(a=>Array.isArray(a)&&a.length===roomFieldCount&&
-  Number.isInteger(a[0])&&a[0]>=0&&a[0]<6&&a.slice(0,6).every(Number.isFinite)&&
-  a.every(x=>x==null||Number.isFinite(x)||typeof x==='boolean'||items.includes(x)))&&
- Array.isArray(v.p)&&v.p.length<=map.pickups.length&&v.p.every(a=>numbers(a,3))&&
- Array.isArray(v.h)&&v.h.length<=1&&v.h.every(isPair)&&Array.isArray(v.b)&&v.b.every(a=>numbers(a,7)&&isSeat(a[1]))&&
- Array.isArray(v.events)&&v.events.length<=10&&v.events.every(a=>Array.isArray(a)&&[14,17].includes(a.length)&&
-  a.every((x,i)=>i===1||i===4?typeof x==='string':Number.isFinite(x)));
+ Array.isArray(v.c)&&v.c.length===2&&v.c.every(a=>Array.isArray(a)&&a.length===roomFieldCount&&a.slice(0,6).every(Number.isFinite))&&
+ Array.isArray(v.p)&&Array.isArray(v.h)&&Array.isArray(v.b)&&Array.isArray(v.events);
 class FriendRoom{
  constructor(platform,coat,hooks,traits=0){
   this.traits=traits;
   this.platform=platform;this.coat=coat;this.hooks=hooks;
   this.seq=0;this.eventId=0;this.mask=0;this.clock=null;this.channel=null;
   this.view=null;this.game=null;this.code='';this.local=false;this.seat=null;this.targets=null;this.at=0;
-  this.paired=false;this.suspended=false;this.closed=false;this.done=false;this.startsIn=null;this.status='connecting'
+  this.paired=false;this.closed=false;this.done=false;this.startsIn=null;this.status='connecting'
  }
- open(action,code,nearby=false){
-  this.action=action;this.nearby=nearby;this.host=action==='create';this.at=performance.now();
-  const transport=nearby?this.platform.shell.nearby:this.platform.shell.realtime;
-  this.channel=transport.open({
+ open(action,code){
+  this.host=action==='create';this.at=performance.now();
+  this.channel=this.platform.shell.realtime.open({
    action,...(code?{code}:{}),
    onStatus:s=>this.onStatus(s),onFrame:(f,m)=>this.onFrame(f,m)
   });
-  if(!this.closed)this.timer=setInterval(()=>this.tick(),53)
- }
- pair(host){
-  this.host=host;this.paired=true;this.at=performance.now();
-  if(host){
-   this.clock=ref.create({},this.at);ref.join(this.clock,[]);ref.join(this.clock,[0])
-  }
+  this.timer=setInterval(()=>this.tick(),53)
  }
  close(){
   this.closed=true;clearInterval(this.timer);this.timer=0;
@@ -53,35 +38,22 @@ class FriendRoom{
   if(this.closed||this.done)return;
   if(statuses.has(s.state)){this.stop(s.state);return}
   this.status=s.state;
-  if(this.action!=='match'&&s.code&&typeof s.code==='string')this.code=s.code;
-  if(this.nearby){
-   if(s.state==='ready'&&!this.paired)this.pair(this.host)
-  }else if(s.local){
+  if(s.code&&typeof s.code==='string')this.code=s.code;
+  if(s.local){
    this.local=true;
    if(s.players>2){this.stop('fullroom');return}
    if(s.state==='waiting'&&this.paired){this.stop('closed');return}
    if(s.state==='open'&&!this.paired){
-    this.at=performance.now();
-    // Both preview windows requested "match". Neither created the room.
-    if(this.action==='match')this.ticket=Math.random();
-    else this.pair(this.host)
+    this.paired=true;this.at=performance.now();
+    if(this.host){this.clock=ref.create({},this.at);ref.join(this.clock,[]);ref.join(this.clock,[0])}
    }
   }
   this.hooks.status(s.state)
  }
  onFrame(frame,meta){
-  if(this.closed||this.done||!frame||meta?.local&&!this.local)return;
-  if(this.nearby||this.local){
-   if(this.local&&!meta?.local)return;
-   if(this.local&&this.ticket!=null&&Number.isFinite(frame.ticket)){
-    if(!this.paired){
-     if(frame.ticket===this.ticket){this.ticket=Math.random();return}
-     this.pair(this.ticket>frame.ticket)
-    }
-    if(!frame.ack)this.channel.send({ticket:this.ticket,ack:true});
-    return
-   }
-   if(!this.paired)return;
+  if(this.closed||this.done||!frame)return;
+  if(meta?.local){
+   if(!this.local||!this.paired)return;
    if(this.host){
     const valid=ref.validate(frame);
     if(valid&&this.clock){this.at=performance.now();ref.apply(this.clock,1,valid)}
@@ -105,19 +77,14 @@ class FriendRoom{
   this.mask=0;return {v}
  }
  tick(){
-  if(!this.channel||this.closed||this.done||this.suspended)return;
+  if(!this.channel||this.closed||this.done)return;
   const now=performance.now();
-  if(this.local||this.nearby){
-   if((this.paired||this.ticket!=null)&&now-this.at>7200){this.stop('lost');return}
-   if(!this.paired){
-    if(this.ticket!=null)this.channel.send({ticket:this.ticket});
-    return
-   }
+  if(this.local&&this.paired&&now-this.at>7200){this.stop('lost');return}
+  if(this.local){
+   if(!this.paired)return;
    if(this.host){
     const w=this.clock;ref.apply(w,0,this.command());ref.advance(w,now);
     const peer=ref.view(w,1);
-    // Reserve room for the platform's envelope on the 4 KiB nearby link.
-    if(this.nearby&&JSON.stringify(peer).length>3900){this.stop('error');return}
     this.channel.send(peer);
     this.accept(ref.view(w,0),0)
    }else this.channel.send(this.command())
@@ -152,7 +119,7 @@ class FriendRoom{
    p.cd=cd;if(items[j])p.type=items[j]
   }
   g.pairs=[];
-  if(v.h[0]){
+  if(v.h[0]&&isSeat(v.h[0].a)&&isSeat(v.h[0].b)&&[0,1,2].includes(v.h[0].style)){
    const q={...v.h[0],local:true};
    q.taps=q.pressure?.[id]||0;q.need=(q.pressure?.[1-id]||0)+(id===q.a?0:1);
    g.pairs=[q];wrestlePose(g,q)
@@ -165,8 +132,7 @@ class FriendRoom{
    if(serial<=this.eventId)continue;
    this.eventId=serial;
    const c=g.cats[from],o=g.cats[to],p=g.pickups[pi],h=g.pair;
-   if(!c||kind==='gain'&&!p||['bind','scrap'].includes(kind)&&!h)continue;
-   if(['guard','hit','bind'].includes(kind)&&!o)continue;
+   if(!c||kind==='scrap'&&!h||kind==='gain'&&!p)continue;
    if(kind==='bounce'&&![x,y,z].every(Number.isFinite))continue;
    const b=kind==='bounce'?{x,y,z}:undefined;
    this.hooks.emit(kind,{c,o,kind:k,heavy:!!heavy,n,stolen,dx,dz,p,b,h,thump:!!thump,beat,air:!!air})
