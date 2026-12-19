@@ -53,13 +53,12 @@ The [main loop](../catcity-3d/main.js) accumulates elapsed time and advances the
 
 The [room builder](../tools/build-room.cjs) precomputes a 22 × 19 obstacle grid and a 61 × 52 navigation graph so rooms start quickly and bots follow the same routes. Edit the source modules and run `npm run build` to regenerate the [referee](../catcity-3d/dev/referee.mjs).
 
-The demo runs locally. A `fresh` takeover starts a playable round or restores an existing save locally. Only a new foreground Rumble auto-matches. The default public queue hosts six cats and up to two players. Quick duels use a separate `duel` queue. The opener starts immediately. A newcomer takes a nearby grounded bot out of combat. Inherited fish are excluded from personal records. During a short disconnect a bot plays while the seat stays reserved. Leaving releases the seat. New arrivals stop in the last 15 seconds.
+The demo runs locally. A `fresh` takeover starts a playable round or restores an existing save locally. Only a new foreground Rumble auto-matches. The default public queue hosts six cats and up to two players. Duels remain invite-only. The opener starts immediately. A newcomer takes a nearby grounded bot out of combat. Inherited fish are excluded from personal records. During a short disconnect a bot plays while the seat stays reserved. Leaving releases the seat. New arrivals stop in the last 15 seconds.
 
 - The [client](../catcity-3d/rooms.js) sends an increasing sequence number, movement, yaw, aim, boost, buttons and appearance. A room code is only needed to join.
 - The [referee](../catcity-3d/room-core.js) validates integer ranges, ignores stale sequences and resolves movement, items, clinches and scores at a fixed step. After 378 ms without fresh input it clears movement and the pending button mask.
 - The host is configured to send 20 updates per second. Ordinary motion is smoothed between views. During a clinch, the client advances one shared pose clock up to 57 ms beyond the newest state so the paws stay aligned. Serial numbers deduplicate sound and effect events.
-- TapTap Play runs the referee for drop-in Rumbles, private rooms and quick matches. Nearby play relays controls and views through the SDK's `nearby` channel with the room creator running the same rules. Local preview also relays frames between windows. For a local quick match the two windows elect one to run the referee. Static and offline builds support solo play.
-- The [gyro camera](../catcity-3d/gyro.js) integrates screen-aligned angular rates using the host's sample timestamps. Raw samples stay on the device. Menus, backgrounding and demo handback stop the subscription.
+- TapTap Play runs the referee for Rumbles and friend rooms. Local preview can relay an invited duel between two windows, with the creator running the same referee. Static and offline builds support solo play.
 
 ## Making room for a hit in the mix
 

@@ -865,8 +865,8 @@ const roomRef={
  seats:2,limit:()=>2,
  options(o){
   if(o!=null&&typeof o!=='object')return null;
-  // The default public queue is also the one advertised by the room pool.
-  return {drop:o?.op==='match'&&o.mode!=='duel',invite:o?.op==='join'}
+  // Public matching always uses the six-cat roof. Private rooms stay invite-only.
+  return {drop:o?.op==='match',invite:o?.op==='join'}
  },
  create(o,now){
   const drop=!!o?.drop,g=drop?rumble(()=>{},now):duel(()=>{});

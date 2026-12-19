@@ -46,7 +46,7 @@ console.log('Matching local and server views:',packets);
 // The same public room must survive a guest, a dropped connection, a
 // replacement for its opener and the final period with matchmaking closed.
 {
- const open=r.options({op:'match'}),quick=r.options({op:'match',mode:'duel'});
+ const open=r.options({op:'match'}),invite=r.options({op:'create'});
  let now=1700,peak=0;
  const w=r.create(open,now),local=preview.create(open,now);
  const both=(method,...args)=>{
@@ -67,7 +67,7 @@ console.log('Matching local and server views:',packets);
    peak=Math.max(peak,Buffer.byteLength(view))
   }
  }
- assert(!r.accepts(r.create(quick,now),open));assert(!r.accepts(w,quick));
+ assert(!r.accepts(r.create(invite,now),open));assert(!r.accepts(w,invite));
  assert.equal(r.validate({v:[2,0,0,0,0,1,0,0,6]}),null);
  assert.equal(both('join',[]),0);play(420);
  assert.equal(r.view(w,0).startsIn,0);assert.equal(w.save.cats.filter(c=>c.bot).length,5);
@@ -101,3 +101,65 @@ console.log('Matching local and server views:',packets);
  const p=c[4];r.apply(w,1,{v:[1,100,0,0,0,2,0]});r.advance(w,51);
  assert.equal(p.jumps,1);assert.equal(c[0].jumps,0)
 }
+
+// Exercise the frontend against the same rules, including offline continuation.
+let now=0;
+const ctx={performance:{now:()=>now},setInterval:()=>1,clearInterval(){}};
+ctx.window=ctx;
+vm.runInNewContext(source+'\n'+fs.readFileSync(new URL('../catcity-3d/rooms.js',import.meta.url),'utf8'),ctx);
+const {FriendRoom,roomRef}=ctx.Paw;
+function client(){
+ let opts;
+ const log=[],sent=[];
+ const realtime={open(o){
+  opts=o;log.push(o.action);
+  return {send(v){sent.push(v);return true},close(){log.push('close')}}
+ }};
+ const room=new FriendRoom({shell:{realtime}},0,{
+  status(){},emit(){},exit(reason){log.push(reason)},enter(){log.push('enter')},finish(){log.push('finish')}
+ });
+ return {room,log,status:s=>opts.onStatus(s),frame:(v,meta)=>opts.onFrame(v,meta),
+  flush(peer){for(const v of sent.splice(0))peer.frame(JSON.parse(JSON.stringify(v)),{local:true})}}
+}
+{
+ const a=client(),b=client();
+ a.room.open('create');b.room.open('join','FRIEND');
+ for(const c of [a,b])c.status({state:'open',local:true,players:2});
+ for(let i=0;i<80;i++){now+=53;a.room.tick();b.room.tick();a.flush(b);b.flush(a)}
+ assert.equal(a.room.game.cats.length,2);assert.equal(b.room.game.cats.length,2);
+ assert.equal(a.room.game.tick,b.room.game.tick);assert(a.room.game.tick>0);
+ a.room.close();b.room.close()
+}
+// The client renders an arbitrary cat and continues the same round offline.
+{
+ const a=client(),opts=roomRef.options({op:'match'}),w=roomRef.create(opts,now);
+ a.room.open('match');a.status({state:'ready'});
+ roomRef.join(w,[]);w.save.cats[1].stagger=.25;
+ roomRef.join(w,[0]);const cat=w.owners[1];assert(cat>1);
+ const frame=()=>a.frame(roomRef.view(w,1),{seat:1});
+ frame();assert.equal(a.room.game.player.id,cat);assert.equal(a.room.game.rival,0);
+ const g=a.room.game;
+ a.room.push('attack',0,.1);const input=a.room.command();
+ assert.equal(input.v[8],0);assert.equal(input.v[9],100);
+ roomRef.apply(w,1,input);roomRef.advance(w,now+=100);frame();
+ assert.equal(g.cats.length,6);
+ roomRef.leave(w,0);frame();assert.equal(g.rival,null);assert.equal(a.room.game,g);
+ const tick=g.tick,score=g.player.score;
+ a.status({state:'closed',code:'left'});assert.equal(a.log.at(-1),'left');
+ a.room.continueSolo();assert.equal(g.player.id,cat);assert.equal(g.player.score,score);
+ assert.equal(g.cats.filter(c=>c.bot).length,5);
+ const copy=ctx.Paw.Match.resume(JSON.parse(JSON.stringify(g.pack())),()=>{});
+ assert.equal(copy.player.id,cat);assert(copy.inherited);assert.equal(copy.tick,tick);
+ copy.drive(1,0,0);copy.press('jump');
+ for(let i=0;i<90;i++)copy.step();
+ assert(copy.tick>tick&&copy.cats.every(c=>Number.isFinite(c.x+c.z+c.score)));
+ assert(copy.player.jumps>0);assert.equal(copy.cats[0].jumps,0)
+}
+{
+ const a=client();a.room.open('match');
+ a.status({state:'waiting',local:true});
+ assert(a.room.closed&&!a.room.game&&!a.room.clock);
+ const b=client();b.room.open('match');
+ now+=4100;b.room.tick();assert(b.room.closed&&!b.room.game)
+}
+console.log('Drop-in client, late cat, solo continuation and unavailable host OK');

@@ -1,5 +1,6 @@
-/* Online rooms use the platform referee. Nearby and local preview channels
-   relay frames directly, so one peer runs the same rules for both players. */
+/* TapTap Play lives in the host. The official local preview forwards frames
+   between windows, so the creator runs the same bundled referee in that case.
+   Live rooms use only the server's authoritative views and seat assignments. */
 (function(){
 'use strict';
 const {roomRef:ref,duel,rumble,rowToCat,roomFieldCount,clamp,turn,mix,map,items,wrestlePose}=Paw;
@@ -29,22 +30,15 @@ class FriendRoom{
   this.view=null;this.game=null;this.code='';this.local=false;this.seat=null;this.targets=null;this.at=0;
   this.paired=false;this.suspended=false;this.closed=false;this.done=false;this.startsIn=null;this.status='connecting'
  }
- open(action,code,nearby=false,drop=false){
-  this.drop=drop;this.target=-1;this.aim=4000;
-  this.action=action;this.nearby=nearby;this.host=action==='create';this.at=performance.now();
-  const transport=nearby?this.platform.shell.nearby:this.platform.shell.realtime;
-  this.channel=transport.open({
-   action,...(code?{code}:{}),...(action==='match'&&!drop?{mode:'duel'}:{}),
+ open(action,code){
+  this.action=action;this.drop=action==='match';this.target=-1;this.aim=4000;
+  this.host=action==='create';this.at=performance.now();
+  this.channel=this.platform.shell.realtime.open({
+   action,...(code?{code}:{}),
    onStatus:s=>this.onStatus(s),onFrame:(f,m)=>this.onFrame(f,m)
   });
   if(this.closed)this.channel?.close();
   else this.timer=setInterval(()=>this.tick(),53)
- }
- pair(host){
-  this.host=host;this.paired=true;this.at=performance.now();
-  if(host){
-   this.clock=ref.create({},this.at);ref.join(this.clock,[]);ref.join(this.clock,[0])
-  }
  }
  close(){
   this.closed=true;clearInterval(this.timer);this.timer=0;
@@ -59,36 +53,23 @@ class FriendRoom{
   if(statuses.has(s.state)){this.stop(s.code==='left'?'left':s.state);return}
   this.status=s.state;
   if(this.action!=='match'&&s.code&&typeof s.code==='string')this.code=s.code;
-  if(this.nearby){
-   if(s.state==='ready'&&!this.paired)this.pair(this.host)
-  }else if(s.local){
-   // The offline preview relay has no authoritative public room.
+  if(s.local){
+   // A local relay can host an invite, but has no public matchmaking pool.
    if(this.drop){this.stop('unavailable');return}
    this.local=true;
    if(s.players>2){this.stop('fullroom');return}
    if(s.state==='waiting'&&this.paired){this.stop('closed');return}
    if(s.state==='open'&&!this.paired){
-    this.at=performance.now();
-    // Both preview windows requested "match". Neither created the room.
-    if(this.action==='match')this.ticket=Math.random();
-    else this.pair(this.host)
+    this.paired=true;this.at=performance.now();
+    if(this.host){this.clock=ref.create({},this.at);ref.join(this.clock,[]);ref.join(this.clock,[0])}
    }
   }
   this.hooks.status(s.state)
  }
  onFrame(frame,meta){
   if(this.closed||this.done||!frame||meta?.local&&!this.local)return;
-  if(this.nearby||this.local){
-   if(this.local&&!meta?.local)return;
-   if(this.local&&this.ticket!=null&&Number.isFinite(frame.ticket)){
-    if(!this.paired){
-     if(frame.ticket===this.ticket){this.ticket=Math.random();return}
-     this.pair(this.ticket>frame.ticket)
-    }
-    if(!frame.ack)this.channel.send({ticket:this.ticket,ack:true});
-    return
-   }
-   if(!this.paired)return;
+  if(this.local){
+   if(!meta?.local||!this.paired)return;
    if(this.host){
     const valid=ref.validate(frame);
     if(valid&&this.clock){this.at=performance.now();ref.apply(this.clock,1,valid)}
@@ -121,17 +102,12 @@ class FriendRoom{
   if(!this.channel||this.closed||this.done||this.suspended)return;
   const now=performance.now();
   if(this.drop&&now-this.at>(this.game?15000:4000)){this.stop('lost');return}
-  if(this.local||this.nearby){
-   if((this.paired||this.ticket!=null)&&now-this.at>7200){this.stop('lost');return}
-   if(!this.paired){
-    if(this.ticket!=null)this.channel.send({ticket:this.ticket});
-    return
-   }
+  if(this.local&&this.paired&&now-this.at>7200){this.stop('lost');return}
+  if(this.local){
+   if(!this.paired)return;
    if(this.host){
     const w=this.clock;ref.apply(w,0,this.command());ref.advance(w,now);
     const peer=ref.view(w,1);
-    // Reserve room for the platform's envelope on the 4 KiB nearby link.
-    if(this.nearby&&JSON.stringify(peer).length>3900){this.stop('error');return}
     this.channel.send(peer);
     this.accept(ref.view(w,0),0)
    }else this.channel.send(this.command())
