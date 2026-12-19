@@ -43,6 +43,8 @@ const voiceOrder=['warn','roar','duel','hurt','soft','purr'];
 const announce=(s,sec)=>{if(!g.demo&&!page)hud.notify(s,sec)};
 const timeNow=()=>performance.now();
 const platform=window.xdPlay.connect({api:2});
+const gyro=new Paw.GyroCamera(send,()=>announce(tr('gyroUnavailable'),2.8));
+let gyroSupported=true;
 let friend=null,beforeRoom=null,liveCap=false;
 platform.ready.then(()=>{liveCap=platform.capabilities.has('realtime');if(ready&&page==='pause'&&!friend)show('pause')});
 function inviteText(state){
@@ -259,7 +261,7 @@ function toggleAudio(){
  else if(page&&!studio.open)show(page,returnPage)
 }
 function center(){
- g.yaw=Math.PI-g.player.face;g.pitch=.383;g.zoom=2.34;camera.reset();sound.tick()
+ gyro.recenter();g.yaw=Math.PI-g.player.face;g.pitch=.383;g.zoom=2.34;camera.reset();sound.tick()
 }
 function action(id){
  if(friend?.game&&['score','radar','pause'].includes(id)){show('live');return}
@@ -447,6 +449,12 @@ panel.addEventListener('change',e=>{
  }
  save()
 });
+function renderPanel(html){
+ panel.innerHTML=html;
+ if((page!=='pause'&&page!=='live')||!gyroSupported||!platform.connected||!(hud.touch||navigator.maxTouchPoints))return;
+ const label=tr('gyro')+' · '+tr(gyro.enabled?'on':'off');
+ panel.querySelector('button.fill[data-go="close"]')?.insertAdjacentHTML('afterend',button('gyro','camera',label,gyro.enabled?'fill chosen':'fill'))
+}
 function show(next,via=''){
  if(g.demo)return;
  if(friend?.game&&next==='pause')next='live';
@@ -455,7 +463,7 @@ function show(next,via=''){
   $('studio').inert=true;$('studio').style.visibility='hidden'
  }else if(studio.open)studio.close();
  if(page==='voices')sound.silence();
- page=next;returnPage=via;clearInput();save();
+ gyro.stop();page=next;returnPage=via;clearInput();save();
  const p=g.player,stats=tr('status',{hits:p.hits,chain:p.biggest}),stageName=tr('stages.'+g.stage);
  if(next==='coats'||next==='review'||next==='drill'){
   veil.hidden=true;$('hud').hidden=true;sound.silence();
@@ -498,7 +506,7 @@ function show(next,via=''){
   }
  }
  panel.classList.toggle('isMix',page==='mix');
- panel.innerHTML=s;veil.hidden=false;$('hud').hidden=true;
+ renderPanel(s);veil.hidden=false;$('hud').hidden=true;
  if(page==='map')radar(g,$('big'),true);
  panel.scrollTop=0;panel.focus({preventScroll:true});
  if(page!=='over'&&page!=='versus')sound.silence();
@@ -522,6 +530,12 @@ async function menu(go){
   if(returnPage)show(returnPage);else closePage();return
  }
  if(go==='close'){if(g.over)show('over');else closePage();return}
+ if(go==='gyro'){
+  if(!running||document.hidden||mode!=='human'||g.demo||!gyroSupported)return;
+  gyro.enabled=!gyro.enabled;closePage();
+  if(gyro.enabled){gyro.start();announce(tr('gyroHint'),2.2)}
+  return
+ }
  if(go==='sound'){toggleAudio();return}
  if(page==='mix'){mixAction(go);return}
  if(go==='retry'){restart(g.stage);return}
@@ -634,10 +648,12 @@ function startLoop(){
 }
 function stopLoop(){
  if(frame)cancelAnimationFrame(frame);frame=0;clearInput();sound.on=false;sound.sync()
+ gyro.stop()
 }
 function loop(ms){
  frame=0;if(!running||document.hidden||!ready)return;
  const span=Math.max(0,(ms-prev)*.001),dt=Math.min(.11,span);prev=ms;
+ if(gyro.enabled&&!page&&!g.demo&&!g.over)gyro.update();else gyro.stop();
  if(!page){
   visual+=dt;hud.update(dt);
   if(g.demo)demo(span);else if(!g.over)updateDrive();
@@ -665,7 +681,7 @@ function loop(ms){
  }else if(studio.open&&page!=='mix'){studio.draw(stage,v,dt)}
  else if(friend?.game&&!friend.done&&page==='live'){
   visual+=dt;roomStatus();fx.update(dt);cam=camera.follow(g,v,fx,dt);render();
-  if(Math.ceil(g.time)!==lastSecond){lastSecond=Math.ceil(g.time);panel.innerHTML=renderRooms()}
+  if(Math.ceil(g.time)!==lastSecond){lastSecond=Math.ceil(g.time);renderPanel(renderRooms())}
  }
  sound.update(g,page,studio,hud.reenter||!!friend?.startsIn,camera.orbit||0);
  if(page==='mix')paintMix();
@@ -674,7 +690,17 @@ function loop(ms){
 addEventListener('message',e=>{
  const m=e.data;
  if(!inFeed||!m||m.__h!==1||e.source!==parent)return;
+ if((m.type==='mode'||m.type==='init')&&m.mode==='ai'){gyro.enabled=false;gyro.stop()}
  switch(m.type){
+  case 'motion.status':
+   if(m.ok===false&&m.permission!=='cancelled'){
+    if(m.permission==='unsupported')gyroSupported=false;
+    gyro.fail()
+   }
+   break;
+  case 'motion':
+   if(ready&&mode==='human'&&running&&!document.hidden&&!page&&!g.over)gyro.sample(m.sample,g);
+   break;
   case 'init':
    safe=m.safe||{};seed=m.seed>>>0;resume=!!m.resume;sound.hostMute=!!m.muted;
    if(!initialized||ready&&mode!==m.mode){

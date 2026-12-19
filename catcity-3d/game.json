@@ -8,6 +8,9 @@
     "收集或抢夺鱼干，结束时最多的猫获胜"
   ],
   "hint": "点猫飞扑，连点爪印反压",
+  "tokenExceptions": [
+    { "model": "GPT-6.3 Astra", "version": "v1.0.0", "reason": "no-counter" }
+  ],
   "tags": [
     "猫咪",
     "道具战",
@@ -17,6 +20,7 @@
   "inputs": [
     "tap",
     "drag",
+    "gyro",
     "keyboard",
     "mouse"
   ],

@@ -47,6 +47,8 @@ The tuxedo cat in front of you has three fish. Tap to pounce, then keep swiping 
 
 Friend rooms require TapTap Play real-time support on your device and in your region. Duels are invite-only and keep running when you open the menu.
 
+**Gyro camera.** On supported touch devices in TapTap Play, turn on **Gyro camera** from the pause or friend room menu. Rotate your device to fine-tune the view and tap the crosshair to recenter. Drag controls stay available even if the host declines motion access.
+
 ## Screenshots
 
 | Take the high route | Land a hit |
